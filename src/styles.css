@@ -1069,3 +1069,95 @@ input.nick {
     display: flex;
   }
 }
+
+/* ---------- how to play ---------- */
+.card.wide {
+  max-width: 560px;
+  width: 560px;
+  max-height: 348px;
+  display: flex;
+  flex-direction: column;
+}
+.card.wide .guide {
+  overflow-y: auto;
+  text-align: start;
+  font-size: 10px;
+  line-height: 1.4;
+  padding-inline-end: 6px;
+  margin: 6px 0 8px;
+}
+.guide .lead {
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.guide section {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+.guide h3 {
+  font-size: 11px;
+  color: var(--amber);
+  margin-bottom: 4px;
+}
+.guide ul {
+  list-style: none;
+  padding: 0;
+}
+.guide li {
+  margin: 3px 0;
+}
+.guide .tag {
+  display: inline-block;
+  padding: 0 4px;
+  margin-inline-end: 4px;
+  font-size: 8px;
+  color: #10121f;
+  background: var(--dim);
+}
+.guide .acts li {
+  padding-inline-start: 8px;
+  border-inline-start: 4px solid;
+}
+.guide .acts .g { border-color: var(--neon); }
+.guide .acts .a { border-color: var(--amber); }
+.guide .acts .r { border-color: var(--red); }
+table.pay {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 4px;
+}
+table.pay td {
+  padding: 2px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+table.pay .num {
+  text-align: end;
+  color: var(--neon);
+  white-space: nowrap;
+}
+table.pay .best .num { color: var(--gold, #ffd34d); }
+table.pay .low .num { color: var(--dim); }
+.guide .bad,
+#book .bad {
+  margin: 6px 0 2px;
+  color: var(--red);
+}
+.guide .bad b,
+#book .bad b {
+  display: block;
+}
+.guide .keys td {
+  padding: 1px 6px 1px 0;
+}
+#book table.pay td {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+#book table.pay .num { color: #1d6b3a; }
+#book table.pay .best .num { color: #8a5a00; }
+#book table.pay .low .num { color: #6f6650; }
+#book .bad { color: #a02020; font-size: 9px; }
+.card.wide .guide::-webkit-scrollbar { width: 6px; }
+.card.wide .guide::-webkit-scrollbar-track { background: #0b0d18; }
+.card.wide .guide::-webkit-scrollbar-thumb { background: var(--line); }
+.card.wide .guide { scrollbar-width: thin; scrollbar-color: var(--line) #0b0d18; }

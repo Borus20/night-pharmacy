@@ -74,7 +74,7 @@ export const MUTATOR_TEXT: Record<Mutator, Key> = {
 };
 
 /** What unlocks on which night. After night 10 the game is endless and only gets harder. */
-const UNLOCKS: { night: number; rule?: Rule; tell?: MonsterType; memo: Key }[] = [
+export const UNLOCKS: { night: number; rule?: Rule; tell?: MonsterType; memo: Key }[] = [
   { night: 1, rule: 'drug', memo: 'm_1' },
   { night: 2, rule: 'expiry', memo: 'm_2' },
   { night: 3, rule: 'id', memo: 'm_3' },

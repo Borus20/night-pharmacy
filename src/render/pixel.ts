@@ -337,36 +337,99 @@ export function drawScene(ctx: Ctx, s: SceneState): void {
   px(ctx, W - 2, 0, 2, 62, '#22262e');
 }
 
-/** Security camera view. Hollow visitors don't show up. */
+/** Lizard bust: what a disguised alien really is, seen only through the camera. Wears the customer's shirt. */
+function drawLizard(ctx: Ctx, look: Look, cx: number, top: number, t: number): void {
+  const sw = 40 + look.face * 2;
+  const sl = Math.round(cx - sw / 2);
+  px(ctx, sl + 1, top + 24, sw - 2, 1, SHIRT[look.shirt]);
+  px(ctx, sl, top + 25, sw, 40, SHIRT[look.shirt]);
+  px(ctx, sl, top + 34, sw, 30, SHIRT_SHADE[look.shirt]);
+  const sk = '#4f9a2c';
+  const dk = '#2f6a18';
+  const lt = '#7cc84a';
+  const belly = '#d4d87a';
+  // Long neck with a pale throat
+  px(ctx, cx - 6, top + 16, 12, 10, sk);
+  px(ctx, cx - 3, top + 17, 6, 9, belly);
+  // Crest of spikes along the skull
+  for (let i = 0; i < 5; i++) {
+    const x = cx - 8 + i * 4;
+    const h = i === 2 ? 6 : i % 2 ? 4 : 3;
+    px(ctx, x + 1, top - h + 1, 1, h, '#d9572e');
+    px(ctx, x, top - 1, 3, 2, '#d9572e');
+  }
+  // Reptile head: wide flat skull tapering into a long snout
+  px(ctx, cx - 12, top + 1, 24, 9, sk);
+  px(ctx, cx - 10, top, 20, 1, sk);
+  px(ctx, cx - 9, top + 10, 18, 4, sk);
+  px(ctx, cx - 7, top + 14, 14, 4, sk);
+  px(ctx, cx - 5, top + 18, 10, 2, sk);
+  px(ctx, cx - 10, top + 1, 20, 2, lt);
+  // Scales
+  for (let y = top + 4; y < top + 17; y += 3)
+    for (let x = cx - 9 + (((y - top) / 3) % 2) * 2; x < cx + 9; x += 4) px(ctx, x, y, 2, 1, dk);
+  // Bulging eyes on the sides of the head, glowing yellow with slit pupils
+  const closed = (t * 0.6) % 4 < 0.12;
+  for (const ex of [cx - 15, cx + 10]) {
+    px(ctx, ex, top + 3, 5, 6, sk);
+    px(ctx, ex + 1, top + 4, 3, 4, closed ? dk : '#ffe14a');
+    if (!closed) px(ctx, ex + 2, top + 4, 1, 4, '#111');
+  }
+  // Nostrils, a long jaw line and a forked tongue that flicks out
+  px(ctx, cx - 3, top + 15, 1, 1, '#13240a');
+  px(ctx, cx + 2, top + 15, 1, 1, '#13240a');
+  px(ctx, cx - 8, top + 12, 1, 1, '#13240a');
+  px(ctx, cx + 7, top + 12, 1, 1, '#13240a');
+  px(ctx, cx - 7, top + 13, 14, 1, '#13240a');
+  if (Math.sin(t * 3) > 0.85) {
+    px(ctx, cx, top + 20, 1, 4, '#e0344f');
+    px(ctx, cx - 1, top + 24, 1, 2, '#e0344f');
+    px(ctx, cx + 1, top + 24, 1, 2, '#e0344f');
+  }
+}
+
+/**
+ * Old security camera aimed at the counter. People look exactly like themselves, just washed out in
+ * green with flicker and tracking glitches. A hollow alien shows its true face: a lizard.
+ */
 export function drawCamera(ctx: Ctx, t: number, c: Customer | null, staticOn: boolean): void {
   const W = SCENE_W;
   const H = SCENE_H;
-  px(ctx, 0, 0, W, H, '#0e1a12');
-  // Floor tiles from above
-  for (let y = 0; y < H; y += 8) for (let x = (y / 8) % 2 ? 0 : 8; x < W; x += 16) px(ctx, x, y, 8, 8, '#13231a');
-  // Counter (seen from above)
-  px(ctx, 0, 54, W, 10, '#2c4234');
-  px(ctx, 0, 54, W, 1, '#4b6b55');
-  if (c && c.monster !== 'hollow') {
-    // Top-down silhouette: shoulders + head
-    px(ctx, 32, 34, 36, 14, '#9bb5a2');
-    px(ctx, 30, 37, 40, 10, '#9bb5a2');
-    px(ctx, 43, 26, 14, 14, '#c3d8c8');
-    px(ctx, 45, 24, 10, 2, '#c3d8c8');
-    if (c.look.hairStyle !== 0) px(ctx, 44, 25, 12, 7, '#56705c');
-    // Hands on the counter
-    px(ctx, 34, 52, 5, 4, '#c3d8c8');
-    px(ctx, 61, 52, 5, 4, '#c3d8c8');
+  // Back wall of the pharmacy, from behind the customer
+  px(ctx, 0, 0, W, H, '#2a3138');
+  for (let x = 0; x < W; x += 12) px(ctx, x, 0, 1, 52, '#232a30');
+  px(ctx, 0, 52, W, 3, '#3b444d');
+  if (c && c.monster !== 'hollow') drawPerson(ctx, c.look, 50, 15, { starer: c.monster === 'starer', grin: c.monster === 'grinner' });
+  px(ctx, 0, 60, W, 15, '#4a3a2c');
+  px(ctx, 0, 60, W, 1, '#6b5644');
+
+  // Turn the frame into green monochrome CCTV with rolling tracking glitches.
+  const img = ctx.getImageData(0, 0, W, H);
+  const d = img.data;
+  const src = new Uint8ClampedArray(d);
+  const roll = (t * 18) % H;
+  for (let y = 0; y < H; y++) {
+    const glitch = hash(y * 13 + Math.floor(t * 12)) > (staticOn ? 0.75 : 0.965);
+    const shift = glitch ? Math.round((hash(y + t) - 0.5) * (staticOn ? 10 : 4)) : 0;
+    const band = Math.abs(y - roll) < 3 ? 26 : 0;
+    for (let x = 0; x < W; x++) {
+      const sx = Math.min(W - 1, Math.max(0, x + shift));
+      const i = (y * W + x) * 4;
+      const j = (y * W + sx) * 4;
+      let l = 0.3 * src[j] + 0.59 * src[j + 1] + 0.11 * src[j + 2];
+      l = l * 0.85 + band + (hash(i + Math.floor(t * 24) * 7919) - 0.5) * (staticOn ? 120 : 26);
+      if (y % 2 === 0) l *= 0.8;
+      d[i] = l * 0.55;
+      d[i + 1] = l * 1.05 + 8;
+      d[i + 2] = l * 0.6;
+    }
   }
-  // Scanlines + noise
-  for (let y = 0; y < H; y += 2) px(ctx, 0, y, W, 1, 'rgba(0,0,0,0.25)');
-  const n = staticOn ? 900 : 70;
-  for (let i = 0; i < n; i++) {
-    const v = hash(i + Math.floor(t * 30) * 977);
-    px(ctx, Math.floor(hash(i * 3 + t) * W), Math.floor(v * H), 1, 1, `rgba(200,255,210,${staticOn ? 0.6 : 0.18})`);
-  }
-  if (staticOn) {
-    for (let y = 0; y < H; y += 3) if (hash(y + Math.floor(t * 20)) > 0.6) px(ctx, 0, y, W, 1, 'rgba(220,255,230,0.25)');
+  ctx.putImageData(img, 0, 0);
+  // The lizard shows through in its own colours, jittering, so it can't be mistaken for a person.
+  if (c && c.monster === 'hollow') {
+    const jx = hash(Math.floor(t * 10)) > 0.85 ? 1 : 0;
+    drawLizard(ctx, c.look, 50 + jx, 15, t);
+    for (let y = 0; y < H; y += 2) px(ctx, 0, y, W, 1, 'rgba(0,0,0,0.18)');
   }
   // Vignette
   const v = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 70);
@@ -378,7 +441,7 @@ export function drawCamera(ctx: Ctx, t: number, c: Customer | null, staticOn: bo
   if (Math.floor(t * 2) % 2 === 0) px(ctx, 4, 4, 3, 3, '#ff3b3b');
 }
 
-/** Full-window jump scare, drawn over the scene for ~0.8s. */
+/** Full-window jump scare when an alien gets you: grey skin, huge black eyes. */
 export function drawScare(ctx: Ctx, t: number): void {
   const W = SCENE_W;
   const H = SCENE_H;
@@ -386,22 +449,30 @@ export function drawScare(ctx: Ctx, t: number): void {
   px(ctx, 0, 0, W, H, '#000');
   const ox = shake();
   const oy = shake();
-  // Huge pale face
-  px(ctx, 18 + ox, 4 + oy, 64, 76, '#cfd3c8');
-  px(ctx, 14 + ox, 12 + oy, 72, 60, '#cfd3c8');
-  // Eyes: black holes with tiny white pupils
-  px(ctx, 26 + ox, 22 + oy, 16, 12, '#000');
-  px(ctx, 58 + ox, 22 + oy, 16, 12, '#000');
-  px(ctx, 33 + ox, 27 + oy, 2, 2, '#fff');
-  px(ctx, 65 + ox, 27 + oy, 2, 2, '#fff');
-  // Grin
-  px(ctx, 20 + ox, 50 + oy, 60, 14, '#2a0606');
-  for (let i = 0; i < 58; i += 4) {
-    px(ctx, 21 + i + ox, 50 + oy, 3, 5, '#f0efe2');
-    px(ctx, 23 + i + ox, 59 + oy, 3, 5, '#f0efe2');
+  const skin = '#9fb39a';
+  const shadow = '#74876f';
+  // Big bulbous cranium tapering to a narrow chin
+  px(ctx, 22 + ox, 2 + oy, 56, 8, skin);
+  px(ctx, 14 + ox, 8 + oy, 72, 30, skin);
+  px(ctx, 18 + ox, 38 + oy, 64, 12, skin);
+  px(ctx, 26 + ox, 50 + oy, 48, 10, skin);
+  px(ctx, 34 + ox, 60 + oy, 32, 8, skin);
+  px(ctx, 42 + ox, 68 + oy, 16, 6, skin);
+  px(ctx, 14 + ox, 30 + oy, 72, 4, shadow);
+  // Huge slanted black eyes with a glint
+  for (const [ex, dir] of [[20, 1], [56, -1]] as const) {
+    px(ctx, ex + ox, 28 + oy, 24, 12, '#050505');
+    px(ctx, ex + (dir > 0 ? 2 : 0) + ox, 24 + oy, 22, 6, '#050505');
+    px(ctx, ex + (dir > 0 ? 6 : 2) + ox, 40 + oy, 16, 5, '#050505');
+    px(ctx, ex + (dir > 0 ? 6 : 14) + ox, 27 + oy, 3, 2, '#e8fff0');
   }
-  // Red flash
-  ctx.fillStyle = `rgba(200,0,0,${0.25 + 0.25 * Math.sin(t * 40)})`;
+  // Slit nose and a mouth that opens too wide
+  px(ctx, 47 + ox, 50 + oy, 2, 2, '#3c4a39');
+  px(ctx, 51 + ox, 50 + oy, 2, 2, '#3c4a39');
+  const open = 3 + Math.round(Math.abs(Math.sin(t * 30)) * 4);
+  px(ctx, 40 + ox, 58 + oy, 20, open, '#1a0505');
+  // Green flash
+  ctx.fillStyle = `rgba(60,255,120,${0.18 + 0.18 * Math.sin(t * 40)})`;
   ctx.fillRect(0, 0, W, H);
 }
 

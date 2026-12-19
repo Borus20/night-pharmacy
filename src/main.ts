@@ -1,8 +1,8 @@
 import './styles.css';
 import { MENU, NIGHT, sfx } from './audio';
 import { PLAY_URL, REPO_URL, isOfficialHost } from './config';
-import { DRUGS, MUTATOR_TEXT, RULE_HINT, RULE_TEXT, TELL_TEXT, type Rule } from './game/data';
-import type { Action, Customer } from './game/customer';
+import { DRUGS, MUTATOR_TEXT, RULE_HINT, RULE_TEXT, TELL_TEXT, UNLOCKS, type Mutator, type Rule } from './game/data';
+import { PAY, type Action, type Customer } from './game/customer';
 import { hashString } from './game/rng';
 import { MAX_LIVES, Run, dailyNumber, type Night, type Outcome } from './game/session';
 import { LANGS, detectLang, fmtDate, fmtNum, lang, setLang, t, type Key } from './i18n';
@@ -47,7 +47,7 @@ let speechChars = 0;
 let camOn = false;
 let uvOn = false;
 let bookOpen = false;
-let bookTab: 'rules' | 'doctors' | 'doses' | 'visitors' = 'rules';
+let bookTab: 'rules' | 'doctors' | 'doses' | 'visitors' | 'pay' = 'rules';
 let selected: string | null = null;
 let gameOverPending = 0;
 
@@ -80,6 +80,7 @@ function showTitle(): void {
       <button class="btn big pulse" id="b-play">${L('play')}</button>
       <div class="row">
         <button class="btn ghost" id="b-daily">${L('daily', { n: today })}${dailyDone ? ' ✓' : ''}</button>
+        <button class="btn ghost" id="b-guide">\u{1F4D6} ${L('guide')}</button>
         <button class="btn ghost" id="b-lb">\u{1F3C6} ${L('lb_title')}</button>
       </div>
       ${save.streak.count > 1 && save.streak.last >= today - 1 ? `<div class="best">\u{1F525} ${L('streak', { n: save.streak.count })}</div>` : ''}
@@ -95,6 +96,7 @@ function showTitle(): void {
   $('#b-play').onclick = () => startRun('endless');
   $('#b-daily').onclick = () => startRun('daily');
   $('#b-lb').onclick = () => showLeaderboard('week');
+  $('#b-guide').onclick = () => showGuide();
   $('#lang').onchange = (e) => {
     save.lang = (e.target as HTMLSelectElement).value;
     setLang(save.lang);
@@ -508,6 +510,7 @@ function renderBook(): void {
     { id: 'doctors', label: 'tab_doctors', show: cfg.rules.has('registry') },
     { id: 'doses', label: 'tab_doses', show: cfg.rules.has('dose') },
     { id: 'visitors', label: 'tab_visitors', show: cfg.rules.has('visitors') },
+    { id: 'pay', label: 'tab_pay', show: true },
   ];
   if (!tabs.find((x) => x.id === bookTab)?.show) bookTab = 'rules';
   let content = '';
@@ -521,6 +524,7 @@ function renderBook(): void {
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((d) => `<tr><td>${d.name}</td><td>${d.max} ${L('unit_mg')}</td></tr>`)
       .join('')}</table>`;
+  else if (bookTab === 'pay') content = payHtml(cfg.rules.has('visitors'));
   else
     content = cfg.tells.length
       ? `<p style="margin-bottom:6px">${L('r_visitors')}</p><ul>${cfg.tells.map((x) => `<li class="${x === cfg.newTell ? 'new' : ''}">${L(TELL_TEXT[x])}</li>`).join('')}</ul>`
@@ -536,6 +540,47 @@ function renderBook(): void {
     renderBook();
   }));
   $('#b-bclose', el).onclick = () => toggleBook(false);
+}
+
+// ------------------------------------------------------------------ how to play
+/** Pay table built from the real values in the game code, so the rules can never drift from the game. */
+function payHtml(aliens = true): string {
+  const row = (label: Key, v: number, cls = '') => `<tr class="${cls}"><td>${L(label)}</td><td class="num"><bdi dir="ltr">+$${v}</bdi></td></tr>`;
+  return `<table class="pay">${row('pay_shutter', PAY.shutter, 'best')}${row('pay_serve', PAY.serve)}${row('pay_refuse', PAY.refuse)}${
+    aliens ? row('pay_refuse_alien', PAY.refuseAlien, 'low') : ''
+  }</table><p class="how">${L('g_mult')}</p><p class="bad"><b>${L('g_mistakes')}</b><br>${L('g_mist_list')}</p><p class="how">${L('g_wait')}</p><p class="how">${L('g_clean')}</p>`;
+}
+
+function guideHtml(): string {
+  const sec = (title: Key, body: string) => `<section><h3>${L(title)}</h3>${body}</section>`;
+  const checks = UNLOCKS.filter((u) => u.rule)
+    .map((u) => `<li><span class="tag">${L('from_night', { n: u.night })}</span> ${L(RULE_TEXT[u.rule!])}<div class="how">\u2192 ${L(RULE_HINT[u.rule!])}</div></li>`)
+    .join('');
+  const tells = UNLOCKS.filter((u) => u.tell)
+    .map((u) => `<li><span class="tag">${L('from_night', { n: u.night })}</span> ${L(TELL_TEXT[u.tell!])}</li>`)
+    .join('');
+  const shop = SHOP.map((it) => `<li>${it.ico} <b>${L(it.name)}</b>: ${L(it.desc)}</li>`).join('');
+  const muts = (['moon', 'blackout', 'rush', 'fog'] as Mutator[]).map((m) => `<li>${L(MUTATOR_TEXT[m])}</li>`).join('');
+  const keys: [string, Key][] = [['1–0', 'pick_drug'], ['S / Enter', 'serve'], ['R', 'refuse'], ['X', 'shutter'], ['C', 'camera'], ['U', 'uv'], ['B', 'book'], ['Esc', 'paused']];
+  return `<p class="lead">${L('g_goal')}</p>${sec(
+    'g_actions',
+    `<ul class="acts"><li class="g">${L('g_serve')}</li><li class="a">${L('g_refuse')}</li><li class="r">${L('g_shutter')}</li></ul>`,
+  )}${sec('g_money', payHtml())}${sec('g_checks', `<ul>${checks}</ul>`)}${sec(
+    'tab_visitors',
+    `<p>${L('g_aliens_intro')}</p><ul>${tells}</ul>`,
+  )}${sec('g_shop', `<ul>${shop}</ul>`)}${sec('g_events', `<p><span class="tag">${L('from_night', { n: 11 })}</span></p><ul>${muts}</ul>`)}${sec('g_daily', '')}${sec(
+    'g_controls',
+    `<table class="keys">${keys.map(([k, a]) => `<tr><td><span class="k">${k}</span></td><td>${L(a)}</td></tr>`).join('')}</table>`,
+  )}`;
+}
+
+function showGuide(): void {
+  const card = openModal(
+    game,
+    `<h1>\u{1F4D6} ${L('guide')}</h1><div class="guide txt">${guideHtml()}</div><div class="btns"><button class="btn big" data-primary id="b-gclose">${L('close')}</button></div>`,
+  );
+  card.classList.add('wide');
+  $('#b-gclose', card).onclick = () => closeModal(game);
 }
 
 function pause(): void {

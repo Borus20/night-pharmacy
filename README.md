@@ -20,7 +20,7 @@ Most of them are people.
 
 - **Read the prescription, give the right drug.** Wrong drug? That's a mistake.
 - **Check the papers.** Expired dates, a name that doesn't match the ID card, a doctor who isn't licensed, a stamp that doesn't glow under UV, a dose above the maximum.
-- **Watch the customer.** Some of them aren't human. They don't show up on the security camera. Their ID photo is someone else. They never blink. Their smile is too wide. They talk… almost right.
+- **Watch the customer.** Some of them are aliens in human disguise. The security camera shows a lizard. Their ID photo is someone else. They never blink. Their smile is too wide. They talk… almost right.
 - **Slam the shutter** on visitors. Shutter a real person and you'll lose a life too.
 
 Every night adds a new rule or a new kind of visitor. After night 10 it never stops: just you, faster customers, more visitors, random night events (full moon, blackout, rush hour, fog) and a score that keeps climbing until the third light bulb goes out.

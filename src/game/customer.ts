@@ -219,11 +219,14 @@ const FLAW_MSG: Record<Flaw, Key> = {
   dose: 'e_dose',
 };
 
+/** Base pay for each correct answer, before night bonuses, combo and speed. The How-to-play screen reads these. */
+export const PAY = { serve: 10, refuse: 8, shutter: 15, refuseAlien: 6 } as const;
+
 export function judge(c: Customer, a: Action): Verdict {
   if (c.monster) {
     switch (a.kind) {
-      case 'shutter': return { ok: true, strike: false, scare: false, msg: 'ok_shutter', hint: null, base: 15, emoji: '\u{1F6E1}' };
-      case 'refuse': return { ok: true, strike: false, scare: false, msg: 'ok_refuse_vis', hint: null, base: 6, emoji: '\u{1F6AB}' };
+      case 'shutter': return { ok: true, strike: false, scare: false, msg: 'ok_shutter', hint: null, base: PAY.shutter, emoji: '\u{1F6E1}' };
+      case 'refuse': return { ok: true, strike: false, scare: false, msg: 'ok_refuse_vis', hint: null, base: PAY.refuseAlien, emoji: '\u{1F6AB}' };
       case 'serve': return { ok: false, strike: true, scare: true, msg: 'e_served_visitor', hint: TELL_TEXT[c.monster], base: 0, emoji: '\u{1F480}' };
       case 'timeout': return { ok: false, strike: true, scare: true, msg: 'e_visitor_in', hint: TELL_TEXT[c.monster], base: 0, emoji: '\u{1F480}' };
     }
@@ -233,11 +236,11 @@ export function judge(c: Customer, a: Action): Verdict {
     case 'timeout': return { ok: false, strike: false, scare: false, msg: 'e_left', hint: null, base: 0, emoji: '⌛' };
     case 'refuse':
       return c.flaw
-        ? { ok: true, strike: false, scare: false, msg: 'ok_refuse', hint: null, base: 8, emoji: '\u{1F6AB}' }
+        ? { ok: true, strike: false, scare: false, msg: 'ok_refuse', hint: null, base: PAY.refuse, emoji: '\u{1F6AB}' }
         : { ok: false, strike: true, scare: false, msg: 'e_refused_valid', hint: 'h_valid', base: 0, emoji: '❌' };
     case 'serve':
       if (c.flaw) return { ok: false, strike: true, scare: false, msg: FLAW_MSG[c.flaw], hint: FLAW_HINT[c.flaw], base: 0, emoji: '❌' };
       if (a.drugId !== c.rx.drugId) return { ok: false, strike: true, scare: false, msg: 'e_wrong_drug', hint: 'h_drug', base: 0, emoji: '❌' };
-      return { ok: true, strike: false, scare: false, msg: 'ok_serve', hint: null, base: 10, emoji: '✅' };
+      return { ok: true, strike: false, scare: false, msg: 'ok_serve', hint: null, base: PAY.serve, emoji: '✅' };
   }
 }
