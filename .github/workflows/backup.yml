@@ -1,0 +1,69 @@
+# Leaderboard backup + keep-alive.
+#
+# Every 3 days GitHub downloads the whole scores table and keeps it as a build artifact.
+# - Each backup is a full copy, so the newest one always has every record.
+# - Artifacts expire after 30 days and GitHub deletes them automatically: about 10 recent
+#   copies exist at any time, and nothing piles up.
+# - The request also counts as activity, so the free Supabase project never goes to sleep
+#   (free projects pause after 7 days without any requests).
+#
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   VITE_SUPABASE_URL           the project URL (already used by the deploy workflow)
+#   SUPABASE_SERVICE_ROLE_KEY   Supabase → Project Settings → API → service_role key (keep it secret)
+# Without them the job does nothing and still succeeds.
+#
+# To restore: Actions → "Leaderboard backup" → a run → download "scores-…" → scores.json.
+
+name: Leaderboard backup
+
+on:
+  schedule:
+    - cron: '17 3 */3 * *' # 03:17 UTC every 3 days
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all scores
+        env:
+          URL: ${{ secrets.VITE_SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "Supabase secrets are not set: nothing to back up."
+            exit 0
+          fi
+          mkdir -p backup
+          # IP hashes are left out on purpose: the artifact may be downloadable by other GitHub users.
+          cols="id,name,score,night,client_id,country,created_at,duration_s,flagged,flags"
+          page=0
+          echo "[" > backup/scores.json
+          first=1
+          while : ; do
+            from=$((page * 1000)); to=$((from + 999))
+            body=$(curl -fsS "$URL/rest/v1/scores?select=$cols&order=id.asc" \
+              -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Range: $from-$to")
+            rows=$(echo "$body" | jq 'length')
+            [ "$rows" -eq 0 ] && break
+            [ $first -eq 0 ] && echo "," >> backup/scores.json
+            echo "$body" | jq -c '.[]' | paste -sd, - >> backup/scores.json
+            first=0
+            [ "$rows" -lt 1000 ] && break
+            page=$((page + 1))
+          done
+          echo "]" >> backup/scores.json
+          jq 'length' backup/scores.json | xargs -I{} echo "Backed up {} scores."
+          echo "STAMP=$(date -u +%Y-%m-%d)" >> "$GITHUB_ENV"
+
+      - name: Keep for 30 days
+        if: env.STAMP != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: scores-${{ env.STAMP }}
+          path: backup/scores.json
+          retention-days: 30
+          if-no-files-found: ignore

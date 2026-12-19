@@ -1161,3 +1161,9 @@ table.pay .low .num { color: var(--dim); }
 .card.wide .guide::-webkit-scrollbar-track { background: #0b0d18; }
 .card.wide .guide::-webkit-scrollbar-thumb { background: var(--line); }
 .card.wide .guide { scrollbar-width: thin; scrollbar-color: var(--line) #0b0d18; }
+.tabs2 + .tabs2 {
+  margin-top: 0;
+}
+table.lb .flag {
+  font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+}

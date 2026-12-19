@@ -136,6 +136,7 @@ export const ja: Dict = {
   lb_title: "世界ランキング",
   lb_week: "今週",
   lb_all: "総合",
+  lb_world: "世界",
   lb_offline: "世界ランキングはオフライン。自己ベストを表示中。",
   lb_loading: "読み込み中…",
   lb_empty: "まだスコアがない。一番乗りしよう。",

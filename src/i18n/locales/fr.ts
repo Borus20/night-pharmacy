@@ -136,6 +136,7 @@ export const fr: Dict = {
   lb_title: "Classement mondial",
   lb_week: "Cette semaine",
   lb_all: "Tous les temps",
+  lb_world: "Monde",
   lb_offline: "Classement mondial indisponible. Voici vos meilleures parties.",
   lb_loading: "Chargement…",
   lb_empty: "Aucun score pour l’instant. Soyez le premier.",

@@ -136,6 +136,7 @@ export const ko: Dict = {
   lb_title: "세계 랭킹",
   lb_week: "이번 주",
   lb_all: "전체",
+  lb_world: "전 세계",
   lb_offline: "세계 랭킹 오프라인. 내 최고 기록을 표시합니다.",
   lb_loading: "불러오는 중…",
   lb_empty: "아직 기록이 없습니다. 첫 번째가 되세요.",

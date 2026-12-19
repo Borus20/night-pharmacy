@@ -4,12 +4,14 @@
  * Without them the game silently falls back to the local leaderboard.
  */
 import { isOfficialHost } from '../config';
-import { save } from '../save';
+import { persist, save, type PendingScore, type RunStats } from '../save';
+import { guessCountry } from './country';
 
 export interface Entry {
   name: string;
   score: number;
   night: number;
+  country?: string | null;
   mine?: boolean;
 }
 
@@ -32,34 +34,98 @@ export function weekStart(d = new Date()): string {
   return m.toISOString();
 }
 
-export async function submitScore(score: number, night: number): Promise<void> {
-  if (!online || score <= 0) return;
+async function rpc<T>(fn: string, body: unknown): Promise<T> {
+  const r = await fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`${fn}: ${r.status}`);
+  const text = await r.text();
+  return (text ? JSON.parse(text) : null) as T;
+}
+
+// ---- run lifecycle: the server times every run itself, so the browser can't fake how long it played.
+let runId: string | null = null;
+let runToken = 0;
+
+/** Ask the server to start the clock for a new run. Retries for a while if the server is slow to wake up. */
+export function beginRun(): void {
+  runId = null;
+  if (!online) return;
+  const token = ++runToken;
+  const attempt = async (left: number): Promise<void> => {
+    try {
+      const id = await rpc<string>('start_run', { p_client: save.clientId });
+      if (token === runToken) runId = id;
+    } catch {
+      if (left > 0 && token === runToken) setTimeout(() => void attempt(left - 1), 5000);
+    }
+  };
+  void attempt(3); // at most ~15 s late, so the first night still measures as a full night
+}
+
+/** Report a finished night. The server checks that it lasted as long as a night lasts. */
+export function checkpoint(night: number, score: number): void {
+  if (!online || !runId) return;
+  rpc('checkpoint_run', { p_run: runId, p_night: night, p_score: score }).catch(() => {});
+}
+
+async function send(p: PendingScore): Promise<boolean> {
   try {
-    await fetch(`${URL_}/rest/v1/scores`, {
-      method: 'POST',
-      headers: headers({ Prefer: 'return=minimal' }),
-      body: JSON.stringify({ name: cleanName(save.nick) || 'anon', score, night, client_id: save.clientId }),
+    const res = await rpc<{ status: string; country: string | null }>('submit_score', {
+      p_run: p.run || null,
+      p_name: cleanName(save.nick) || 'anon',
+      p_score: p.score,
+      p_night: p.night,
+      p_stats: { ...p.stats, client: save.clientId },
+      p_country: guessCountry(),
     });
-  } catch {
-    /* offline: nothing to do */
+    if (res?.country) save.country = res.country;
+    return true;
+  } catch (e) {
+    // "bad run" means the server already has it or never will: don't keep retrying forever.
+    return String(e).includes(': 4');
   }
 }
 
-export async function fetchTop(period: Period, limit = 50): Promise<Entry[] | null> {
+/** Send the final score. If the server can't be reached, keep it and try again on the next visit. */
+export async function submitScore(score: number, night: number, stats: RunStats): Promise<void> {
+  if (!online || score <= 0) return;
+  // No run id means the server was unreachable when the run started: the score is still sent,
+  // and the server keeps it hidden until the owner reviews it.
+  const p: PendingScore = { run: runId ?? '', score, night, stats };
+  runId = null;
+  save.pending = p;
+  persist();
+  if (await send(p)) {
+    save.pending = null;
+    persist();
+  }
+}
+
+/** On startup: deliver a score that couldn't be sent last time. */
+export async function flushPending(): Promise<void> {
+  const p = save.pending;
+  if (!online || !p || !save.nick) return;
+  if (await send(p)) {
+    save.pending = null;
+    persist();
+  }
+}
+
+export async function fetchTop(period: Period, country: string | null = null, limit = 50): Promise<Entry[] | null> {
   if (!online) return null;
   try {
-    const q = new URLSearchParams({ select: 'name,score,night,client_id', order: 'score.desc', limit: String(limit * 3) });
+    const q = new URLSearchParams({ select: 'name,score,night,client_id,country', order: 'score.desc', limit: String(limit * 3) });
     if (period === 'week') q.append('created_at', `gte.${weekStart()}`);
+    if (country) q.append('country', `eq.${country}`);
     const r = await fetch(`${URL_}/rest/v1/scores?${q}`, { headers: headers() });
     if (!r.ok) return null;
-    const rows = (await r.json()) as { name: string; score: number; night: number; client_id: string }[];
+    const rows = (await r.json()) as { name: string; score: number; night: number; client_id: string; country: string | null }[];
     // One line per player: their best score.
     const seen = new Set<string>();
     const out: Entry[] = [];
     for (const row of rows) {
       if (seen.has(row.client_id)) continue;
       seen.add(row.client_id);
-      out.push({ name: row.name, score: row.score, night: row.night, mine: row.client_id === save.clientId });
+      out.push({ name: row.name, score: row.score, night: row.night, country: row.country, mine: row.client_id === save.clientId });
       if (out.length >= limit) break;
     }
     return out;
@@ -68,7 +134,11 @@ export async function fetchTop(period: Period, limit = 50): Promise<Entry[] | nu
   }
 }
 
-/** Where would this score land this week? (1-based; counts runs, so it is an approximation for big boards). */
+/** The player's country for the regional board: what the server said last time, else a local guess. */
+export function myCountry(): string | null {
+  return save.country ?? guessCountry();
+}
+
 export async function rankFor(score: number): Promise<number | null> {
   if (!online) return null;
   try {

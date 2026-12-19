@@ -17,6 +17,25 @@ export interface SaveData {
   daily: { num: number; score: number } | null;
   streak: { last: number; count: number };
   plays: number;
+  /** Country the server put us in last time (two-letter code), for the "my country" board. */
+  country?: string | null;
+  /** A finished run that couldn't be sent (offline / server asleep); retried on the next visit. */
+  pending?: PendingScore | null;
+}
+
+export interface PendingScore {
+  run: string;
+  score: number;
+  night: number;
+  stats: RunStats;
+}
+
+/** What the anti-cheat on the server looks at. */
+export interface RunStats {
+  decisions: number;
+  rt: number[]; // reaction time per answer, ms
+  untrusted: number; // clicks/keys sent by scripts, not by a person
+  webdriver: boolean; // browser driven by automation
 }
 
 const KEY = 'night-pharmacy/v1';

@@ -6,11 +6,14 @@ import { PAY, type Action, type Customer } from './game/customer';
 import { hashString } from './game/rng';
 import { MAX_LIVES, Run, dailyNumber, type Night, type Outcome } from './game/session';
 import { LANGS, detectLang, fmtDate, fmtNum, lang, setLang, t, type Key } from './i18n';
-import { cleanName, fetchTop, online, rankFor, submitScore, type Entry, type Period } from './net/leaderboard';
+import { countryName, flag } from './net/country';
+import {
+  beginRun, checkpoint, cleanName, fetchTop, flushPending, myCountry, online, rankFor, submitScore, type Entry, type Period,
+} from './net/leaderboard';
 import {
   SCENE_H, SCENE_W, TITLE_H, TITLE_W, drawCamera, drawIdPhoto, drawScare, drawScene, drawTitle,
 } from './render/pixel';
-import { recordDaily, recordRun, persist, save } from './save';
+import { recordDaily, recordRun, persist, save, type RunStats } from './save';
 import { $, closeModal, esc, flash, modalOpen, openModal, signatureSvg, toast } from './ui/dom';
 
 
@@ -47,6 +50,9 @@ let speechChars = 0;
 let camOn = false;
 let uvOn = false;
 let bookOpen = false;
+/** Per-run evidence for the server-side anti-cheat (reaction times, scripted input). */
+let stats: RunStats = { decisions: 0, rt: [], untrusted: 0, webdriver: false };
+let answerableAt = 0;
 let bookTab: 'rules' | 'doctors' | 'doses' | 'visitors' | 'pay' = 'rules';
 let selected: string | null = null;
 let gameOverPending = 0;
@@ -118,6 +124,8 @@ function startRun(mode: 'endless' | 'daily'): void {
   sfx.setEnabled(save.sound);
   const seed = mode === 'daily' ? hashString(`daily-${dailyNumber()}`) : (Math.random() * 2 ** 32) >>> 0;
   run = new Run(mode, seed);
+  stats = { decisions: 0, rt: [], untrusted: 0, webdriver: Boolean(navigator.webdriver) };
+  if (mode === 'endless') beginRun();
   // Dev only: ?night=8 jumps straight to a later night for testing.
   const devNight = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('night')) : 0;
   if (mode === 'endless' && devNight > 1) run.night = devNight - 1;
@@ -163,6 +171,7 @@ function endNight(): void {
   if (!run || !night) return;
   phase = 'summary';
   sfx.dawn();
+  if (run.mode === 'endless') checkpoint(night.cfg.night, run.score);
   const s = night.stats;
   let bonus = '';
   if (run.mode === 'endless' && s.mistakes === 0 && run.lives < MAX_LIVES) {
@@ -239,7 +248,7 @@ function gameOver(): void {
   const prevBest = save.bestScore;
   const nights = Math.max(0, r.night - 1);
   const isBest = recordRun(r.score, r.night);
-  if (save.nick) void submitScore(r.score, r.night);
+  if (save.nick) void submitScore(r.score, r.night, stats);
   const short = prevBest - r.score;
   const near = !isBest && prevBest > 0 && short > 0 && short <= Math.max(60, prevBest * 0.3);
   const card = openModal(
@@ -273,7 +282,7 @@ function gameOver(): void {
       if (!n) return input.focus();
       save.nick = n;
       persist();
-      void submitScore(r.score, r.night).then(() => fillRank(r.score));
+      void submitScore(r.score, r.night, stats).then(() => fillRank(r.score));
       nickBtn.parentElement!.innerHTML = `<div class="note">✓ ${esc(n)}</div>`;
     };
   }
@@ -283,7 +292,7 @@ function gameOver(): void {
 /** "You are #12 this week — $40 more to pass #11 Mika". The single most motivating line in the game. */
 async function fillRank(score: number): Promise<void> {
   if (!online) return;
-  const [rank, top] = await Promise.all([rankFor(score), fetchTop('week', 100)]);
+  const [rank, top] = await Promise.all([rankFor(score), fetchTop('week', null, 100)]);
   const el = game.querySelector('#rank');
   if (!el) return;
   if (rank == null || !top) {
@@ -340,41 +349,47 @@ async function share(text: string): Promise<void> {
 }
 
 // ------------------------------------------------------------------ leaderboard
-function showLeaderboard(period: Period): void {
+function showLeaderboard(period: Period, scope: 'world' | 'country' = 'world'): void {
   const wasPhase = phase;
+  const mine = myCountry();
+  if (!mine) scope = 'world';
   const back = () => {
     closeModal(game);
     if (screen === 'play' && wasPhase === 'over') gameOver();
   };
+  const local = () => save.runs.map((r) => ({ name: r.name, score: r.score, night: r.night, mine: true }));
   const render = (rows: Entry[] | null, loading: boolean) => {
     let body: string;
     if (loading) body = `<div class="meta">${L('lb_loading')}</div>`;
     else if (rows && rows.length)
       body = `<table class="lb">${rows
-        .map((e, i) => `<tr class="${e.mine ? 'me' : ''}"><td class="rk">${i + 1}</td><td>${esc(e.name)}${e.mine ? ` (${L('lb_you')})` : ''}</td><td>${L('night', { n: e.night })}</td><td class="n">${money(e.score)}</td></tr>`)
+        .map((e, i) => `<tr class="${e.mine ? 'me' : ''}"><td class="rk">${i + 1}</td><td>${e.country ? `<span class="flag" title="${esc(countryName(e.country, lang().code))}">${flag(e.country)}</span> ` : ''}${esc(e.name)}${e.mine ? ` (${L('lb_you')})` : ''}</td><td>${L('night', { n: e.night })}</td><td class="n">${money(e.score)}</td></tr>`)
         .join('')}</table>`;
     else body = `<div class="meta">${L('lb_empty')}</div>`;
+    const tabs = online
+      ? `<div class="tabs2"><button data-s="world" class="${scope === 'world' ? 'on' : ''}">\u{1F30D} ${L('lb_world')}</button>${
+          mine ? `<button data-s="country" class="${scope === 'country' ? 'on' : ''}">${flag(mine)} ${esc(countryName(mine, lang().code))}</button>` : ''
+        }</div><div class="tabs2"><button data-p="week" class="${period === 'week' ? 'on' : ''}">${L('lb_week')}</button><button data-p="all" class="${period === 'all' ? 'on' : ''}">${L('lb_all')}</button></div>`
+      : `<div class="note">${L('lb_offline')}</div>`;
     const card = openModal(
       game,
-      `<h2>\u{1F3C6} ${L('lb_title')}</h2>
-       ${online ? `<div class="tabs2"><button data-p="week" class="${period === 'week' ? 'on' : ''}">${L('lb_week')}</button><button data-p="all" class="${period === 'all' ? 'on' : ''}">${L('lb_all')}</button></div>` : `<div class="note">${L('lb_offline')}</div>`}
-       ${body}
-       <div class="btns"><button class="btn" data-primary id="b-close">${L('close')}</button></div>`,
+      `<h2>\u{1F3C6} ${L('lb_title')}</h2>${tabs}${body}<div class="btns"><button class="btn" data-primary id="b-close">${L('close')}</button></div>`,
     );
     card.querySelectorAll<HTMLButtonElement>('[data-p]').forEach((b) => (b.onclick = () => {
       period = b.dataset.p as Period;
       void load();
     }));
+    card.querySelectorAll<HTMLButtonElement>('[data-s]').forEach((b) => (b.onclick = () => {
+      scope = b.dataset.s as 'world' | 'country';
+      void load();
+    }));
     $('#b-close', card).onclick = back;
   };
   const load = async () => {
-    if (!online) {
-      render(save.runs.map((r) => ({ name: r.name, score: r.score, night: r.night, mine: true })), false);
-      return;
-    }
+    if (!online) return render(local(), false);
     render(null, true);
-    const rows = await fetchTop(period);
-    render(rows ?? save.runs.map((r) => ({ name: r.name, score: r.score, night: r.night, mine: true })), false);
+    const rows = await fetchTop(period, scope === 'country' ? mine : null);
+    render(rows ?? local(), false);
   };
   void load();
 }
@@ -622,6 +637,7 @@ function resetCustomerView(): void {
 function onArrive(c: Customer): void {
   if (!run) return;
   sfx.bell();
+  answerableAt = performance.now() + 270; // the walk-in lasts 0.27 s before the counter accepts answers
   enter = 0;
   leave = 0;
   leaving = null;
@@ -658,6 +674,10 @@ function act(a: Action): void {
   if (!run || !night || phase !== 'open') return;
   const c = night.customer;
   if (!c || enter < 0.6) return;
+  if (a.kind !== 'timeout') {
+    stats.decisions++;
+    if (stats.rt.length < 500) stats.rt.push(Math.max(0, Math.round(performance.now() - answerableAt)));
+  }
   const out = run.resolve(night, a);
   leaving = c;
   leave = 0;
@@ -833,9 +853,9 @@ window.addEventListener('keydown', (e) => {
       const p = game.querySelector<HTMLButtonElement>('#modal [data-primary]');
       if (p) {
         e.preventDefault();
-        p.click();
+        press(p);
       }
-    } else if (k === 'escape' && phase === 'paused') game.querySelector<HTMLButtonElement>('#b-resume')?.click();
+    } else if (k === 'escape' && phase === 'paused') press(game.querySelector<HTMLButtonElement>('#b-resume'));
     return;
   }
   if (screen === 'title') {
@@ -849,7 +869,7 @@ window.addEventListener('keydown', (e) => {
     if (d) selectDrug(d.id);
   } else if (k === 's' || k === 'enter' || k === ' ') {
     e.preventDefault();
-    $('#b-serve').click();
+    press($('#b-serve'));
   } else if (k === 'r') act({ kind: 'refuse' });
   else if (k === 'x' && night?.cfg.rules.has('visitors')) act({ kind: 'shutter' });
   else if (k === 'c') toggleCam();
@@ -861,6 +881,24 @@ window.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && phase === 'open') pause();
 });
+
+// Clicks and key presses generated by scripts (not a person) are counted for the anti-cheat.
+// The game's own keyboard shortcuts click buttons too; those go through press() and don't count.
+let ownClick = false;
+function press(el: HTMLElement | null): void {
+  if (!el) return;
+  ownClick = true;
+  try {
+    el.click();
+  } finally {
+    ownClick = false;
+  }
+}
+for (const type of ['click', 'keydown', 'pointerdown'] as const)
+  window.addEventListener(type, (e) => {
+    if (!e.isTrusted && !ownClick && screen === 'play') stats.untrusted++;
+  }, true);
+void flushPending();
 
 // Browsers only allow audio after a user gesture: the first click or key starts the menu music.
 const firstGesture = () => {

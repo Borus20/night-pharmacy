@@ -136,6 +136,7 @@ export const es: Dict = {
   lb_title: "Ranking mundial",
   lb_week: "Esta semana",
   lb_all: "Histórico",
+  lb_world: "Mundo",
   lb_offline: "El ranking mundial no está disponible. Se muestran tus mejores partidas.",
   lb_loading: "Cargando…",
   lb_empty: "Aún no hay puntuaciones. Sé el primero.",

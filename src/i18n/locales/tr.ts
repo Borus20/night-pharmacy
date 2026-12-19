@@ -136,6 +136,7 @@ export const tr: Dict = {
   lb_title: "Dünya sıralaması",
   lb_week: "Bu hafta",
   lb_all: "Tüm zamanlar",
+  lb_world: "Dünya",
   lb_offline: "Dünya sıralaması çevrimdışı. En iyi oyunların gösteriliyor.",
   lb_loading: "Yükleniyor…",
   lb_empty: "Henüz puan yok. İlk sen ol.",

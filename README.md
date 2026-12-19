@@ -83,12 +83,38 @@ Copy `src/i18n/locales/en.ts` to `xx.ts`, translate, and register it in `src/i18
 
 Without configuration the game shows a local leaderboard. To turn on the global one:
 
-1. Create a free project at [supabase.com](https://supabase.com).
-2. Run [`supabase/schema.sql`](supabase/schema.sql) in the SQL editor. It creates the `scores` table with row-level security (public read, insert-only, plausibility check).
-3. Copy **Project URL** and **anon public key** (Settings → API).
-4. Add them as repository secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (or to `.env.local` for local dev, see `.env.example`).
+1. Create a free project at [supabase.com](https://supabase.com) (no card needed).
+2. Open **SQL Editor → New query**, paste all of [`supabase/schema.sql`](supabase/schema.sql) and press **Run**. Running it again later is safe.
+3. Copy **Project URL**, the **anon public** key and the **service_role** key (Project Settings → API).
+4. Add repository secrets (Settings → Secrets and variables → Actions):
+   - `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`: used by the game (the anon key is public by design);
+   - `SUPABASE_SERVICE_ROLE_KEY`: used only by the backup job. Never put it in the game or in `.env` files that get committed.
 
-The anon key is public by design. A browser game can't fully prevent forged scores, so the schema rejects impossible ones. For a serious competitive board, move score submission into a Supabase Edge Function that validates a replay.
+Boards: world and the player's own country, each for this week and all time. The country comes from the request's IP on the server (only the two-letter code is stored), or from the browser's time zone if the server can't tell. Nothing is asked from the player.
+
+### Anti-cheat
+
+The browser can't write to the table. It can only call three database functions:
+
+- `start_run`: the server starts its own clock for the run;
+- `checkpoint_run`: after each night, checks that the night lasted as long as a night lasts and that the money is physically possible;
+- `submit_score`: final checks, then the score is stored.
+
+Limits are hard physical limits derived from the rules (fastest customer flow, ×4 combo, rush hour, lucky cat, a golden tip from every customer), so no real player can exceed them, however good. Bot signals (answers faster than anyone can read, metronome-steady timing, scripted clicks, automated browsers) never delete a score: they hide it until you review it. Scores can't be edited or deleted through the API, and runs can't be submitted twice. A run that started while the server was unreachable is still kept, for review.
+
+Review in the SQL editor:
+
+```sql
+select id, name, score, night, country, flags, created_at from scores where flagged order by score desc;
+update scores set flagged = false where id = 123;   -- approve
+delete from scores where id = 123;                  -- remove a cheater
+```
+
+No browser game can stop a determined cheater completely; this makes cheating slow, hard and visible.
+
+### Backups and keep-alive
+
+[`.github/workflows/backup.yml`](.github/workflows/backup.yml) downloads the whole table every 3 days and keeps it as an artifact for 30 days; older copies are deleted automatically. Every copy is complete, so the newest one always has every record. The request also keeps the free project from going to sleep. A score that couldn't be sent (offline, server asleep) is kept on the player's device and sent on their next visit.
 
 ## Official copy guard
 

@@ -136,6 +136,7 @@ export const zh: Dict = {
   lb_title: "全球排行榜",
   lb_week: "本周",
   lb_all: "总榜",
+  lb_world: "全球",
   lb_offline: "全球排行榜离线。显示你的最佳成绩。",
   lb_loading: "加载中…",
   lb_empty: "还没有成绩。成为第一个吧。",

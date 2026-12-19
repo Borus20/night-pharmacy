@@ -136,6 +136,7 @@ export const id: Dict = {
   lb_title: "Papan peringkat dunia",
   lb_week: "Minggu ini",
   lb_all: "Sepanjang masa",
+  lb_world: "Dunia",
   lb_offline: "Papan peringkat dunia offline. Menampilkan permainan terbaikmu.",
   lb_loading: "Memuat…",
   lb_empty: "Belum ada skor. Jadilah yang pertama.",

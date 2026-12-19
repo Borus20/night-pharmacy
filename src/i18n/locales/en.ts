@@ -136,6 +136,7 @@ export const en = {
   lb_title: 'World leaderboard',
   lb_week: 'This week',
   lb_all: 'All time',
+  lb_world: "World",
   lb_offline: 'Global leaderboard is offline. Showing your best runs.',
   lb_loading: 'Loading…',
   lb_empty: 'No scores yet. Be the first.',
