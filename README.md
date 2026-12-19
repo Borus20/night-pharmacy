@@ -90,6 +90,10 @@ Without configuration the game shows a local leaderboard. To turn on the global 
 
 The anon key is public by design. A browser game can't fully prevent forged scores, so the schema rejects impossible ones. For a serious competitive board, move score submission into a Supabase Edge Function that validates a replay.
 
+## Official copy guard
+
+Fill in `src/config.ts` (`PLAY_URL`, `REPO_URL`, `OFFICIAL_HOSTS`) after publishing. On any other host the game shows a permanent "Unofficial copy, play the original" banner and never talks to the world leaderboard, so re-uploads can't use or pollute it.
+
 ## License
 
 [MIT](LICENSE). All drug names, doctors and patients are fictional.

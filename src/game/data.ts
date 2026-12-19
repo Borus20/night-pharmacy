@@ -49,6 +49,16 @@ export const RULE_TEXT: Record<Rule, Key> = {
   uv: 'r_uv',
   dose: 'r_dose',
 };
+/** Where the player checks each rule: shown in the rulebook, the night intro and after a mistake. */
+export const RULE_HINT: Record<Rule, Key> = {
+  drug: 'h_drug',
+  expiry: 'h_expiry',
+  id: 'h_id',
+  visitors: 'h_visitors',
+  registry: 'h_registry',
+  uv: 'h_uv',
+  dose: 'h_dose',
+};
 export const TELL_TEXT: Record<MonsterType, Key> = {
   hollow: 't_hollow',
   mimic: 't_mimic',

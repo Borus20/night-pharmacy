@@ -176,6 +176,62 @@ export interface SceneState {
   leave: number; // 0..1 walk-out progress
   shutter: number; // 0..1 how far down
   talking: boolean;
+  cat: boolean; // lucky cat bought for tonight
+  coffee: boolean; // strong coffee bought for tonight
+}
+
+/** Waving lucky cat (maneki-neko) sitting on the counter. (ox, oy) = top-left. */
+export function drawLuckyCat(ctx: Ctx, ox: number, oy: number, t: number): void {
+  const wave = Math.round((Math.sin(t * 5) + 1) * 1.5); // paw bobs up and down
+  const W = '#f4f1ea';
+  const O = '#2a2430';
+  // cushion
+  px(ctx, ox - 1, oy + 15, 14, 3, '#b3262e');
+  px(ctx, ox - 1, oy + 15, 14, 1, '#d9434b');
+  // outline + body
+  px(ctx, ox, oy + 6, 12, 10, O);
+  px(ctx, ox + 1, oy + 7, 10, 8, W);
+  // head
+  px(ctx, ox, oy, 12, 8, O);
+  px(ctx, ox + 1, oy + 1, 10, 6, W);
+  // ears
+  px(ctx, ox, oy - 2, 3, 3, O);
+  px(ctx, ox + 9, oy - 2, 3, 3, O);
+  px(ctx, ox + 1, oy - 1, 1, 2, '#f29bb0');
+  px(ctx, ox + 10, oy - 1, 1, 2, '#f29bb0');
+  // happy closed eyes, nose, whiskers
+  px(ctx, ox + 2, oy + 3, 2, 1, O);
+  px(ctx, ox + 8, oy + 3, 2, 1, O);
+  px(ctx, ox + 5, oy + 4, 2, 1, '#e86a85');
+  px(ctx, ox + 5, oy + 5, 2, 1, O);
+  // collar + bell
+  px(ctx, ox + 1, oy + 7, 10, 1, '#d9434b');
+  px(ctx, ox + 5, oy + 8, 2, 2, '#ffd34d');
+  // coin held in the other paw
+  px(ctx, ox + 2, oy + 10, 4, 4, '#c99a1e');
+  px(ctx, ox + 3, oy + 11, 2, 2, '#ffd34d');
+  // raised waving paw
+  px(ctx, ox + 11, oy + 1 + wave, 4, 6, O);
+  px(ctx, ox + 12, oy + 2 + wave, 2, 4, W);
+  px(ctx, ox + 12, oy + 2 + wave, 2, 1, '#f29bb0');
+}
+
+/** Cup of strong coffee with rising steam. (ox, oy) = top-left of the cup. */
+export function drawCoffee(ctx: Ctx, ox: number, oy: number, t: number): void {
+  px(ctx, ox - 1, oy + 7, 10, 1, '#cfcac0'); // saucer
+  px(ctx, ox, oy, 8, 7, '#efeae0');
+  px(ctx, ox, oy + 5, 8, 2, '#d6d0c4');
+  px(ctx, ox + 1, oy, 6, 1, '#3b2317'); // coffee surface
+  px(ctx, ox + 8, oy + 1, 2, 1, '#efeae0'); // handle
+  px(ctx, ox + 9, oy + 2, 1, 2, '#efeae0');
+  px(ctx, ox + 8, oy + 4, 2, 1, '#efeae0');
+  for (let i = 0; i < 3; i++) {
+    const k = (t * 0.8 + i / 3) % 1;
+    const sx = ox + 2 + i * 2 + Math.round(Math.sin((k + i) * 6) * 1);
+    const sy = oy - 1 - Math.round(k * 9);
+    ctx.fillStyle = `rgba(230,230,240,${0.55 * (1 - k)})`;
+    ctx.fillRect(sx, sy, 1, 2);
+  }
 }
 
 function drawStreet(ctx: Ctx, w: number, h: number): void {
@@ -272,6 +328,9 @@ export function drawScene(ctx: Ctx, s: SceneState): void {
   px(ctx, 0, 70, W, 5, '#463022');
   // Pass-through slot
   px(ctx, 36, 60, 28, 3, '#2a1d14');
+  if (s.cat) drawLuckyCat(ctx, 4, 52, s.t);
+  if (s.coffee) drawCoffee(ctx, 86, 62, s.t);
+
   // Frame
   px(ctx, 0, 0, W, 2, '#22262e');
   px(ctx, 0, 0, 2, 62, '#22262e');

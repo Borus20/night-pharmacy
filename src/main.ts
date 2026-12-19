@@ -1,6 +1,7 @@
 import './styles.css';
-import { sfx } from './audio';
-import { DRUGS, MUTATOR_TEXT, RULE_TEXT, TELL_TEXT, type Rule } from './game/data';
+import { MENU, NIGHT, sfx } from './audio';
+import { PLAY_URL, REPO_URL, isOfficialHost } from './config';
+import { DRUGS, MUTATOR_TEXT, RULE_HINT, RULE_TEXT, TELL_TEXT, type Rule } from './game/data';
 import type { Action, Customer } from './game/customer';
 import { hashString } from './game/rng';
 import { MAX_LIVES, Run, dailyNumber, type Night, type Outcome } from './game/session';
@@ -12,8 +13,6 @@ import {
 import { recordDaily, recordRun, persist, save } from './save';
 import { $, closeModal, esc, flash, modalOpen, openModal, signatureSvg, toast } from './ui/dom';
 
-/** Set this to your repository URL after publishing; the title screen links to it. */
-const REPO_URL = '';
 
 const game = $('#game');
 const stage = $('#stage');
@@ -67,8 +66,10 @@ function showTitle(): void {
   run = null;
   night = null;
   sfx.stopAmbience();
+  sfx.startMusic(MENU); // no-op until the first click/key unlocks audio
   const today = dailyNumber();
   const dailyDone = save.daily?.num === today;
+  const official = isOfficialHost();
   game.innerHTML = `
   <section id="title">
     <canvas class="bg" width="${TITLE_W}" height="${TITLE_H}"></canvas>
@@ -87,6 +88,7 @@ function showTitle(): void {
       <select id="lang" aria-label="Language">${LANGS.map((l) => `<option value="${l.code}"${l.code === lang().code ? ' selected' : ''}>${l.native}</option>`).join('')}</select>
       <button class="btn ghost" id="b-sound">${L('sound')}: ${save.sound ? L('on') : L('off')}</button>
     </div>
+    ${official ? '' : `<a class="unofficial txt" href="${esc(PLAY_URL || REPO_URL)}" target="_blank" rel="noopener">${L('unofficial')} ${esc(PLAY_URL || REPO_URL)}</a>`}
     <div class="corner r">${REPO_URL ? `<a href="${REPO_URL}" target="_blank" rel="noopener" style="color:inherit">GitHub ★</a> · ` : ''}v1.0</div>
   </section>`;
   titleCtx = ($('#title canvas') as HTMLCanvasElement).getContext('2d');
@@ -117,6 +119,7 @@ function startRun(mode: 'endless' | 'daily'): void {
   // Dev only: ?night=8 jumps straight to a later night for testing.
   const devNight = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('night')) : 0;
   if (mode === 'endless' && devNight > 1) run.night = devNight - 1;
+  if (import.meta.env.DEV) run.cash = Number(new URLSearchParams(location.search).get('cash')) || 0;
   buildPlay();
   nextNight();
 }
@@ -130,21 +133,25 @@ function nextNight(): void {
   updateTools();
   updateHud(true);
   const cfg = night.cfg;
+  $('#b-book').classList.toggle('pulse', Boolean(cfg.newRule || cfg.newTell) && cfg.night > 1);
   const daily = run.mode === 'daily';
   const card = openModal(
     game,
     `<h1>${daily ? L('daily', { n: dailyNumber() }) : L('night', { n: cfg.night })}</h1>
      <div class="meta">${L('today')}: ${fmtDate(run.dateOf(run.night))} · 00:00 – 06:00</div>
      ${cfg.memo ? `<div class="memo"><div class="from">${L('memo_from')}</div>${L(cfg.memo)}</div>` : ''}
-     ${cfg.newRule ? `<div class="rule"><b>${L('new_rule')}</b>${L(RULE_TEXT[cfg.newRule])}</div>` : ''}
+     ${cfg.newRule ? `<div class="rule"><b>${L('new_rule')}</b>${L(RULE_TEXT[cfg.newRule])}<div class="how">${L('how')}: ${L(RULE_HINT[cfg.newRule])}</div></div>` : ''}
      ${cfg.newTell ? `<div class="rule"><b>${L('tab_visitors')}</b>${L(TELL_TEXT[cfg.newTell])}</div>` : ''}
-     ${daily ? [...cfg.rules].map((r) => `<div class="rule">${L(RULE_TEXT[r])}</div>`).join('') : ''}
+     ${daily ? [...cfg.rules].map((r) => `<div class="rule">${L(RULE_TEXT[r])}<div class="how">\u2192 ${L(RULE_HINT[r])}</div></div>`).join('') : ''}
+     ${daily ? `<div class="rule"><b>${L('tab_visitors')}</b>${cfg.tells.map((x) => L(TELL_TEXT[x])).join(' \u00b7 ')}</div>` : ''}
+     ${run.active.coffee || run.active.cat ? `<div class="rule mut"><b>${L('active')}</b>${[run.active.coffee ? `\u2615 ${L('it_coffee')}` : '', run.active.cat ? `\u{1F431} ${L('it_cat')}` : ''].filter(Boolean).join(' \u00b7 ')}</div>` : ''}
      ${cfg.mutator ? `<div class="rule mut"><b>${L('tonight')}</b>${L(MUTATOR_TEXT[cfg.mutator])}</div>` : ''}
      <div class="btns"><button class="btn big pulse" data-primary id="b-open">${L('start_night')}</button></div>`,
   );
   $('#b-open', card).onclick = () => {
     closeModal(game);
     sfx.unlock();
+    sfx.startMusic(NIGHT);
     sfx.startAmbience();
     phase = 'open';
   };
@@ -197,7 +204,7 @@ function showShop(): void {
          const owned = it.id === 'bulb' ? r.lives >= MAX_LIVES : r.boosts[it.id];
          const p = price(it.base);
          return `<div class="item"><div class="ico">${it.ico}</div><b>${L(it.name)}</b><div class="d">${L(it.desc)}</div>
-           <button class="btn gold" data-buy="${it.id}" ${owned || r.cash < p ? 'disabled' : ''}>${owned ? L('maxed') : L('buy', { p })}</button></div>`;
+           <button class="btn gold" data-buy="${it.id}" ${owned || r.cash < p ? 'disabled' : ''}>${owned ? (it.id === 'bulb' ? L('maxed') : L('bought')) : L('buy', { p })}</button></div>`;
        }).join('')}</div>
        <div class="btns"><button class="btn big" data-primary id="b-next">${L('skip')} →</button></div>`,
     );
@@ -223,13 +230,14 @@ function gameOver(): void {
   if (!run || !night) return;
   phase = 'over';
   sfx.stopAmbience();
+  sfx.stopMusic();
   sfx.gameOver();
   const r = run;
   if (r.mode === 'daily') return finishDaily();
   const prevBest = save.bestScore;
   const nights = Math.max(0, r.night - 1);
-  const isBest = recordRun(r.score, nights);
-  if (save.nick) void submitScore(r.score, nights);
+  const isBest = recordRun(r.score, r.night);
+  if (save.nick) void submitScore(r.score, r.night);
   const short = prevBest - r.score;
   const near = !isBest && prevBest > 0 && short > 0 && short <= Math.max(60, prevBest * 0.3);
   const card = openModal(
@@ -263,7 +271,7 @@ function gameOver(): void {
       if (!n) return input.focus();
       save.nick = n;
       persist();
-      void submitScore(r.score, nights).then(() => fillRank(r.score));
+      void submitScore(r.score, r.night).then(() => fillRank(r.score));
       nickBtn.parentElement!.innerHTML = `<div class="note">✓ ${esc(n)}</div>`;
     };
   }
@@ -293,6 +301,7 @@ function finishDaily(): void {
   if (!run) return;
   phase = 'over';
   sfx.stopAmbience();
+  sfx.stopMusic();
   const num = dailyNumber();
   recordDaily(num, run.score);
   const rows: string[] = [];
@@ -380,18 +389,19 @@ function buildPlay(): void {
       <span class="cash" id="h-cash"></span>
       <span class="combo" id="h-combo"></span>
       <span class="spacer"></span>
+      <span class="boosts" id="h-boosts"></span>
       <span class="record" id="h-rec"></span>
       <span class="lives" id="h-lives"></span>
       <button class="pause" id="b-pause" aria-label="${L('paused')}">II</button>
     </div>
-    <div id="win"><canvas width="${SCENE_W}" height="${SCENE_H}"></canvas><div class="camlabel hidden" id="camlabel">CAM-02 ● REC</div></div>
+    <div id="win"><canvas width="${SCENE_W}" height="${SCENE_H}"></canvas><div class="camlabel hidden" id="camlabel">CAM-02 ● REC</div><div id="hintbar" class="txt"></div></div>
     <div id="fx"></div>
     <div id="patience"><i></i></div>
     <div id="speech" class="empty txt"></div>
     <div id="actions">
       <button class="btn" id="b-serve">${L('serve')}<span class="k">S</span></button>
-      <button class="btn amber" id="b-refuse">${L('refuse')}<span class="k">R</span></button>
-      <button class="btn red" id="b-shutter">${L('shutter')}<span class="k">X</span></button>
+      <button class="btn amber" id="b-refuse" title="${L('hint_2')}">${L('refuse')}<span class="k">R</span></button>
+      <button class="btn red" id="b-shutter" title="${L('r_visitors')}">${L('shutter')}<span class="k">X</span></button>
     </div>
     <div id="desk">
       <div class="paper out" id="rx"></div>
@@ -483,6 +493,7 @@ function toggleUv(): void {
 function toggleBook(force?: boolean): void {
   if (!night || (phase !== 'open' && !bookOpen)) return;
   bookOpen = force ?? !bookOpen;
+  if (bookOpen) $('#b-book').classList.remove('pulse');
   sfx.paper();
   const el = $('#book');
   el.classList.toggle('hidden', !bookOpen);
@@ -501,14 +512,14 @@ function renderBook(): void {
   if (!tabs.find((x) => x.id === bookTab)?.show) bookTab = 'rules';
   let content = '';
   if (bookTab === 'rules')
-    content = `<ul>${[...cfg.rules].map((r: Rule) => `<li class="${r === cfg.newRule ? 'new' : ''}">${L(RULE_TEXT[r])}</li>`).join('')}</ul>`;
+    content = `<ul>${[...cfg.rules].map((r: Rule) => `<li class="${r === cfg.newRule ? 'new' : ''}">${L(RULE_TEXT[r])}<div class="how">\u2192 ${L(RULE_HINT[r])}</div></li>`).join('')}</ul>`;
   else if (bookTab === 'doctors')
     content = `<b>${L('licensed')}</b><table>${run.registry.map((d) => `<tr><td>✔ ${esc(d)}</td></tr>`).join('')}</table>`;
   else if (bookTab === 'doses')
     content = `<table><tr><td><b>${L('f_drug')}</b></td><td><b>${L('max_dose')}</b></td></tr>${cfg.shelf
       .slice()
       .sort((a, b) => a.name.localeCompare(b.name))
-      .map((d) => `<tr><td>${d.name}</td><td>${d.max} mg</td></tr>`)
+      .map((d) => `<tr><td>${d.name}</td><td>${d.max} ${L('unit_mg')}</td></tr>`)
       .join('')}</table>`;
   else
     content = cfg.tells.length
@@ -583,7 +594,7 @@ function onArrive(c: Customer): void {
     <div class="hd"><span>${L('rx_title')}</span><span class="sym">℞</span></div>
     <div class="field"><span class="lab">${L('f_patient')}</span><span class="val">${esc(c.name)}</span></div>
     <div class="field"><span class="lab">${L('f_drug')}</span><span class="val">${esc(c.rx.drugName)}</span></div>
-    <div class="field"><span class="lab">${L('f_dose')}</span><span class="val">${c.rx.dose} mg</span></div>
+    <div class="field"><span class="lab">${L('f_dose')}</span><span class="val">${c.rx.dose} ${L('unit_mg')}</span></div>
     <div class="field"><span class="lab">${L('f_date')}</span><span class="val">${fmtDate(issued)}</span></div>
     <div class="field"><span class="lab">${L('f_doctor')}</span><span class="val">${esc(c.rx.doctor)}</span></div>
     ${signatureSvg(hashString(c.rx.doctor) % 1000)}
@@ -633,6 +644,7 @@ function feedback(o: Outcome, a: Action): void {
   } else {
     el.className = 'float bad';
     el.innerHTML = `${L(v.msg)}${v.strike ? '<small>\u{1F4A1} -1</small>' : ''}`;
+    if (v.hint) showHint(t(v.hint));
     if (v.scare) {
       scareT = 0.9;
       sfx.scare();
@@ -657,6 +669,16 @@ function feedback(o: Outcome, a: Action): void {
   }
 }
 
+let hintTimer = 0;
+/** After a mistake: a short line saying where the player should have looked. Stays long enough to read. */
+function showHint(text: string): void {
+  const el = $('#hintbar');
+  el.textContent = `\u26a0 ${text}`;
+  el.classList.add('show');
+  clearTimeout(hintTimer);
+  hintTimer = window.setTimeout(() => el.classList.remove('show'), 4200);
+}
+
 // ------------------------------------------------------------------ HUD
 let hudCache = '';
 function updateHud(force = false): void {
@@ -676,6 +698,11 @@ function updateHud(force = false): void {
   const recEl = $('#h-rec');
   recEl.textContent = rec;
   recEl.classList.toggle('hot', recD <= 0 && rec !== '');
+  const b = run.active;
+  $('#h-boosts').innerHTML = [
+    b.coffee ? `<span title="${L('it_coffee')}: ${L('it_coffee_d')}">\u2615</span>` : '',
+    b.cat ? `<span title="${L('it_cat')}: ${L('it_cat_d')}">\u{1F431}</span>` : '',
+  ].join('');
   $('#h-lives').innerHTML = Array.from({ length: MAX_LIVES }, (_, i) => `<span class="${i < run!.lives ? '' : 'off'}"></span>`).join('');
 }
 
@@ -746,6 +773,8 @@ function updatePlay(dt: number): void {
       leave: leaving ? leave : 0,
       shutter: shutterPos,
       talking: talkT > 0 && Boolean(c),
+      cat: run.active.cat,
+      coffee: run.active.coffee,
     });
   updateHud();
 }
@@ -787,6 +816,14 @@ window.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && phase === 'open') pause();
 });
+
+// Browsers only allow audio after a user gesture: the first click or key starts the menu music.
+const firstGesture = () => {
+  sfx.unlock();
+  if (screen === 'title') sfx.startMusic(MENU);
+};
+window.addEventListener('pointerdown', firstGesture, { once: true });
+window.addEventListener('keydown', firstGesture, { once: true });
 
 // ------------------------------------------------------------------ boot
 setLang(detectLang(save.lang));

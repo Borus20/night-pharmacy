@@ -32,7 +32,8 @@ export class Run {
   cash = 0; // spendable in the shop
   combo = 0;
   bestCombo = 0;
-  boosts: Boosts = { coffee: false, cat: false };
+  boosts: Boosts = { coffee: false, cat: false }; // bought in the shop, for the next night
+  active: Boosts = { coffee: false, cat: false }; // in effect during the current night
   emojis: string[] = [];
   current: Night | null = null;
 
@@ -60,6 +61,7 @@ export class Run {
   startNight(): Night {
     this.night++;
     const cfg = this.mode === 'daily' ? dailyConfig(this.rng) : nightConfig(this.night, this.rng, this.boosts);
+    this.active = this.mode === 'daily' ? { coffee: false, cat: false } : this.boosts;
     this.boosts = { coffee: false, cat: false };
     this.current = new Night(this, cfg);
     return this.current;

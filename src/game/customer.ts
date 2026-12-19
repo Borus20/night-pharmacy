@@ -1,5 +1,5 @@
 import type { Key } from '../i18n/locales/en';
-import { FIRST, LAST, type MonsterType, type NightConfig } from './data';
+import { FIRST, LAST, TELL_TEXT, type MonsterType, type NightConfig } from './data';
 import { Rng } from './rng';
 
 export interface Look {
@@ -49,6 +49,7 @@ export interface Verdict {
   strike: boolean;
   scare: boolean; // a visitor got through: jump scare
   msg: Key;
+  hint: Key | null; // where the player should have looked (shown after a mistake)
   base: number; // base pay before combo/speed
   emoji: string; // for the daily share card
 }
@@ -83,15 +84,20 @@ function randomLook(rng: Rng): Look {
   };
 }
 
-/** A visibly different ID photo for mimics: one clear, checkable difference. */
+/**
+ * A visibly different ID photo for mimics: one clear, checkable difference.
+ * Only changes that are actually visible at ID-photo size are allowed
+ * (e.g. never "recolour the hair" of a bald person or of someone whose hair is under a cap).
+ */
 function alteredLook(look: Look, rng: Rng): Look {
   const l = { ...look };
-  switch (rng.int(0, 3)) {
-    case 0: l.hair = (l.hair + rng.int(2, 5)) % 7; break;
-    case 1: l.hairStyle = (l.hairStyle + rng.int(1, 5)) % 6; break;
-    case 2: l.acc = l.acc === 1 ? 0 : 1; break;
-    default: l.beard = !l.beard; l.hair = (l.hair + 3) % 7; break;
-  }
+  const options: (() => void)[] = [
+    () => { l.beard = !l.beard; },
+    () => { l.hairStyle = l.hairStyle === 0 ? rng.int(1, 5) : l.hairStyle === 2 ? 0 : 2; },
+  ];
+  if (l.acc !== 2) options.push(() => { l.acc = l.acc === 1 ? 0 : 1; });
+  if (l.hairStyle !== 0 && l.acc !== 2) options.push(() => { l.hair = (l.hair + rng.int(2, 5)) % 7; });
+  rng.pick(options)();
   return l;
 }
 
@@ -104,7 +110,8 @@ function fakeDoctor(registry: string[], cfg: NightConfig, rng: Rng): string {
   if (rng.chance(cfg.subtle)) {
     const real = rng.pick(registry);
     const [dr, init, last] = real.split(' ');
-    return `${dr} ${init} ${nearMiss(last, rng)}`;
+    const fake = `${dr} ${init} ${nearMiss(last, rng)}`;
+    if (!registry.includes(fake)) return fake;
   }
   let d: string;
   do d = `Dr. ${String.fromCharCode(65 + rng.int(0, 25))}. ${rng.pick(LAST)}`;
@@ -196,6 +203,14 @@ function niceRound(v: number): number {
   return Math.ceil(v / step) * step;
 }
 
+const FLAW_HINT: Record<Flaw, Key> = {
+  expired: 'h_expiry',
+  name: 'h_id',
+  doctor: 'h_registry',
+  stamp: 'h_uv',
+  dose: 'h_dose',
+};
+
 const FLAW_MSG: Record<Flaw, Key> = {
   expired: 'e_expired',
   name: 'e_name',
@@ -207,22 +222,22 @@ const FLAW_MSG: Record<Flaw, Key> = {
 export function judge(c: Customer, a: Action): Verdict {
   if (c.monster) {
     switch (a.kind) {
-      case 'shutter': return { ok: true, strike: false, scare: false, msg: 'ok_shutter', base: 15, emoji: '\u{1F6E1}' };
-      case 'refuse': return { ok: true, strike: false, scare: false, msg: 'ok_refuse_vis', base: 6, emoji: '\u{1F6AB}' };
-      case 'serve': return { ok: false, strike: true, scare: true, msg: 'e_served_visitor', base: 0, emoji: '\u{1F480}' };
-      case 'timeout': return { ok: false, strike: true, scare: true, msg: 'e_visitor_in', base: 0, emoji: '\u{1F480}' };
+      case 'shutter': return { ok: true, strike: false, scare: false, msg: 'ok_shutter', hint: null, base: 15, emoji: '\u{1F6E1}' };
+      case 'refuse': return { ok: true, strike: false, scare: false, msg: 'ok_refuse_vis', hint: null, base: 6, emoji: '\u{1F6AB}' };
+      case 'serve': return { ok: false, strike: true, scare: true, msg: 'e_served_visitor', hint: TELL_TEXT[c.monster], base: 0, emoji: '\u{1F480}' };
+      case 'timeout': return { ok: false, strike: true, scare: true, msg: 'e_visitor_in', hint: TELL_TEXT[c.monster], base: 0, emoji: '\u{1F480}' };
     }
   }
   switch (a.kind) {
-    case 'shutter': return { ok: false, strike: true, scare: false, msg: 'e_shutter_human', base: 0, emoji: '❌' };
-    case 'timeout': return { ok: false, strike: false, scare: false, msg: 'e_left', base: 0, emoji: '⌛' };
+    case 'shutter': return { ok: false, strike: true, scare: false, msg: 'e_shutter_human', hint: 'h_human', base: 0, emoji: '❌' };
+    case 'timeout': return { ok: false, strike: false, scare: false, msg: 'e_left', hint: null, base: 0, emoji: '⌛' };
     case 'refuse':
       return c.flaw
-        ? { ok: true, strike: false, scare: false, msg: 'ok_refuse', base: 8, emoji: '\u{1F6AB}' }
-        : { ok: false, strike: true, scare: false, msg: 'e_refused_valid', base: 0, emoji: '❌' };
+        ? { ok: true, strike: false, scare: false, msg: 'ok_refuse', hint: null, base: 8, emoji: '\u{1F6AB}' }
+        : { ok: false, strike: true, scare: false, msg: 'e_refused_valid', hint: 'h_valid', base: 0, emoji: '❌' };
     case 'serve':
-      if (c.flaw) return { ok: false, strike: true, scare: false, msg: FLAW_MSG[c.flaw], base: 0, emoji: '❌' };
-      if (a.drugId !== c.rx.drugId) return { ok: false, strike: true, scare: false, msg: 'e_wrong_drug', base: 0, emoji: '❌' };
-      return { ok: true, strike: false, scare: false, msg: 'ok_serve', base: 10, emoji: '✅' };
+      if (c.flaw) return { ok: false, strike: true, scare: false, msg: FLAW_MSG[c.flaw], hint: FLAW_HINT[c.flaw], base: 0, emoji: '❌' };
+      if (a.drugId !== c.rx.drugId) return { ok: false, strike: true, scare: false, msg: 'e_wrong_drug', hint: 'h_drug', base: 0, emoji: '❌' };
+      return { ok: true, strike: false, scare: false, msg: 'ok_serve', hint: null, base: 10, emoji: '✅' };
   }
 }

@@ -3,6 +3,7 @@
  * Configure with VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY at build time; see README for the SQL.
  * Without them the game silently falls back to the local leaderboard.
  */
+import { isOfficialHost } from '../config';
 import { save } from '../save';
 
 export interface Entry {
@@ -17,7 +18,8 @@ export type Period = 'week' | 'all';
 const URL_ = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '');
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
-export const online = Boolean(URL_ && KEY);
+/** Copies of the game on unofficial hosts never talk to the world leaderboard. */
+export const online = Boolean(URL_ && KEY) && isOfficialHost();
 
 function headers(extra: Record<string, string> = {}): HeadersInit {
   return { apikey: KEY!, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', ...extra };
