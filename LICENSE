@@ -1,21 +1,35 @@
-MIT License
+Night Pharmacy 24/7
+Copyright (c) 2026 the author of Night Pharmacy 24/7. All rights reserved.
 
-Copyright (c) 2026 Night Pharmacy 24/7 contributors
+This repository is public so that people can read the code and learn from it.
+It is NOT open source. No license to copy, modify or distribute is granted,
+except what is written below.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+YOU MAY
+  - read the source code and study how the game works;
+  - fork this repository on GitHub, as GitHub's Terms of Service allow, and
+    run it on your own computer for personal, non-commercial use;
+  - play the official version of the game and link to it;
+  - post screenshots, videos and streams of the game, including monetized ones.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+YOU MAY NOT, without prior written permission from the author
+  - copy, re-host, embed or redistribute the game or any part of it on any
+    website, game portal, app store or other platform;
+  - publish modified versions, translations, ports or other games built from
+    this code, its text, graphics, music or sounds;
+  - use the game, its name or any of its parts commercially, including
+    advertising, sales, in-app purchases and sponsorships.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+CONTRIBUTIONS
+  Pull requests are welcome. By submitting one you grant the author a
+  perpetual, worldwide, royalty-free and irrevocable license to use, modify,
+  publish and relicense your contribution as part of the game.
+
+NO WARRANTY
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR
+  OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+For permission requests, open an issue in the official repository.
+
+All drug names, doctors and patients in the game are fictional.

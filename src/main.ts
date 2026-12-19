@@ -90,7 +90,7 @@ function showTitle(): void {
       <button class="btn ghost" id="b-sound">${L('sound')}: ${save.sound ? L('on') : L('off')}</button>
     </div>
     ${official ? '' : `<a class="unofficial txt" href="${esc(PLAY_URL || REPO_URL)}" target="_blank" rel="noopener">${L('unofficial')} ${esc(PLAY_URL || REPO_URL)}</a>`}
-    <div class="corner r">${REPO_URL ? `<a href="${REPO_URL}" target="_blank" rel="noopener" style="color:inherit">GitHub ★</a> · ` : ''}v1.0</div>
+    <div class="corner r">© 2026 · ${REPO_URL ? `<a href="${REPO_URL}" target="_blank" rel="noopener" style="color:inherit">GitHub ★</a> · ` : ''}v1.0</div>
   </section>`;
   titleCtx = ($('#title canvas') as HTMLCanvasElement).getContext('2d');
   $('#b-play').onclick = () => startRun('endless');

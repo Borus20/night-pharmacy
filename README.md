@@ -96,4 +96,6 @@ Fill in `src/config.ts` (`PLAY_URL`, `REPO_URL`, `OFFICIAL_HOSTS`) after publish
 
 ## License
 
-[MIT](LICENSE). All drug names, doctors and patients are fictional.
+**Source available, all rights reserved.** The code is public so you can read it and learn from it, but you may not re-host, redistribute, publish modified versions of, or commercially use the game without permission. Screenshots, videos and streams are welcome. See [LICENSE](LICENSE).
+
+All drug names, doctors and patients are fictional.
