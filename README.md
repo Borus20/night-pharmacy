@@ -7,6 +7,8 @@
 A pixel-art paranoia game about the night shift at a 24-hour pharmacy.
 Endless mode · daily shift · world leaderboard · 14 languages · no install. It runs in the browser.
 
+### [▶ Play at nightpharmacy247.com](https://nightpharmacy247.com/)
+
 ![Night Pharmacy 24/7](docs/screenshot.jpg)
 
 </div>
@@ -57,7 +59,7 @@ npm run build      # static site in dist/
 
 Dev-only URL flags: `?night=8` starts at a later night, and `?speed=10` fast-forwards the clock.
 
-The stack is deliberately tiny: TypeScript and Vite, no runtime dependencies. Everything is drawn procedurally on a 100×75 canvas: characters are assembled from parts, so there are no image files. All sound is synthesized with WebAudio. The whole game is about 50 KB gzipped.
+The stack is deliberately tiny: TypeScript and Vite, no runtime dependencies. Everything is drawn procedurally on a 100×75 canvas: characters are assembled from parts, so there are no image files. All sound is synthesized with WebAudio. The whole game is about 75 KB gzipped.
 
 ```
 src/
@@ -77,7 +79,8 @@ Copy `src/i18n/locales/en.ts` to `xx.ts`, translate, and register it in `src/i18
 
 1. Push to `main`.
 2. Repository **Settings → Pages → Source: GitHub Actions**.
-3. The workflow in `.github/workflows/deploy.yml` builds and publishes. The game is live at `https://<user>.github.io/<repo>/`.
+3. The workflow in `.github/workflows/deploy.yml` builds and publishes. The game is live at <https://nightpharmacy247.com/>.
+4. The custom domain is set in **Settings → Pages → Custom domain**; its DNS records point to GitHub Pages.
 
 ## World leaderboard (optional, free)
 
@@ -118,7 +121,7 @@ No browser game can stop a determined cheater completely; this makes cheating sl
 
 ## Official copy guard
 
-Fill in `src/config.ts` (`PLAY_URL`, `REPO_URL`, `OFFICIAL_HOSTS`) after publishing. On any other host the game shows a permanent "Unofficial copy, play the original" banner and never talks to the world leaderboard, so re-uploads can't use or pollute it.
+The official addresses are listed in `src/config.ts` (`PLAY_URL`, `REPO_URL`, `OFFICIAL_HOSTS`). On any other host the game shows a permanent "Unofficial copy, play the original" banner and never talks to the world leaderboard, so re-uploads can't use or pollute it.
 
 ## License
 
