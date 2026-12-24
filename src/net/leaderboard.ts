@@ -4,6 +4,8 @@
  * Without them the game silently falls back to the local leaderboard.
  */
 import { isOfficialHost } from '../config';
+import { hashString } from '../game/rng';
+import { t } from '../i18n';
 import { persist, save, type PendingScore, type RunStats } from '../save';
 import { guessCountry } from './country';
 
@@ -40,7 +42,8 @@ export function weekStart(d = new Date()): string {
 }
 
 async function rpc<T>(fn: string, body: unknown): Promise<T> {
-  const r = await fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+  // keepalive: a score sent while the tab is closing still arrives.
+  const r = await fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: 'POST', headers: headers(), body: JSON.stringify(body), keepalive: true });
   if (!r.ok) throw new Error(`${fn}: ${r.status}`);
   const text = await r.text();
   return (text ? JSON.parse(text) : null) as T;
@@ -76,7 +79,7 @@ async function send(p: PendingScore): Promise<boolean> {
   try {
     const res = await rpc<{ status: string; country: string | null }>('submit_score', {
       p_run: p.run || null,
-      p_name: cleanName(save.nick) || 'anon',
+      p_name: playerName(),
       p_score: p.score,
       p_night: p.night,
       p_stats: { ...p.stats, client: save.clientId },
@@ -90,29 +93,53 @@ async function send(p: PendingScore): Promise<boolean> {
   }
 }
 
-/** Send the final score. If the server can't be reached, keep it and try again on the next visit. */
-export async function submitScore(score: number, night: number, stats: RunStats): Promise<void> {
-  if (!online || score <= 0) return;
-  // No run id means the server was unreachable when the run started: the score is still sent,
-  // and the server keeps it hidden until the owner reviews it.
-  const p: PendingScore = { run: runId ?? '', score, night, stats };
-  runId = null;
-  save.pending = p;
-  persist();
-  if (await send(p)) {
-    save.pending = null;
+/**
+ * The name on the leaderboard: the player's own, or a stable default ("Pharmacist 4821") so that every
+ * run counts even if they never type one. The default is made once and kept.
+ */
+export function playerName(): string {
+  const own = cleanName(save.nick);
+  if (own) return own;
+  if (!save.autoNick) {
+    save.autoNick = cleanName(`${t('auto_name').slice(0, 11)} ${1000 + (hashString(save.clientId) % 9000)}`);
     persist();
   }
+  return save.autoNick;
+}
+
+/**
+ * Keep the final score, ready to send. It goes out when the player saves a name or leaves the game-over
+ * screen, so a name typed there is used; if the tab closes first, on the next visit.
+ * No run id means the server was unreachable when the run started: the score is still sent,
+ * and the server keeps it hidden until the owner reviews it.
+ */
+export function holdScore(score: number, night: number, stats: RunStats): void {
+  if (!online || score <= 0) return;
+  save.pending = { run: runId ?? '', score, night, stats };
+  runId = null;
+  persist();
+}
+
+let sending: Promise<void> | null = null;
+
+/** Send the kept score, if any. Safe to call many times: it goes out once. */
+export function sendPending(): Promise<void> {
+  if (!online || !save.pending) return Promise.resolve();
+  if (sending) return sending;
+  const p: PendingScore = save.pending;
+  sending = send(p).then((ok) => {
+    if (ok && save.pending === p) {
+      save.pending = null;
+      persist();
+    }
+    sending = null;
+  });
+  return sending;
 }
 
 /** On startup: deliver a score that couldn't be sent last time. */
-export async function flushPending(): Promise<void> {
-  const p = save.pending;
-  if (!online || !p || !save.nick) return;
-  if (await send(p)) {
-    save.pending = null;
-    persist();
-  }
+export function flushPending(): Promise<void> {
+  return sendPending();
 }
 
 export async function fetchTop(period: Period, country: string | null = null, limit = 50): Promise<Entry[] | null> {

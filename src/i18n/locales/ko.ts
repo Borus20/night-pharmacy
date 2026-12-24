@@ -146,6 +146,8 @@ export const ko: Dict = {
   lb_next: "${d} 더 얻으면 #{rank}위 {name} 추월",
   nick_title: "랭킹에 표시할 이름",
   nick_ph: "닉네임",
+  auto_name: "약사",
+  nick_auto: "순위표에는 “{name}”(으)로 나와. 이름을 입력해:",
   save: "저장",
   to_record: "기록까지 ${d}",
   record_live: "신기록",

@@ -146,6 +146,8 @@ export const en = {
   lb_next: '${d} more to pass #{rank} {name}',
   nick_title: 'Your name for the leaderboard',
   nick_ph: 'Nickname',
+  auto_name: 'Pharmacist',
+  nick_auto: 'You are on the board as “{name}”. Type your own name:',
   save: 'Save',
   to_record: '${d} to beat your record',
   record_live: 'NEW RECORD',

@@ -146,6 +146,8 @@ export const id: Dict = {
   lb_next: "${d} lagi untuk melewati #{rank} {name}",
   nick_title: "Namamu di papan peringkat",
   nick_ph: "Nama panggilan",
+  auto_name: "Apoteker",
+  nick_auto: "Di peringkat kamu tercatat “{name}”. Tulis namamu:",
   save: "Simpan",
   to_record: "${d} lagi menuju rekor",
   record_live: "REKOR BARU",

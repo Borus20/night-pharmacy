@@ -146,6 +146,8 @@ export const hi: Dict = {
   lb_next: "#{rank} {name} से आगे निकलने के लिए ${d} और",
   nick_title: "लीडरबोर्ड के लिए आपका नाम",
   nick_ph: "उपनाम",
+  auto_name: "फार्मासिस्ट",
+  nick_auto: "रैंकिंग में तुम अभी “{name}” हो। अपना नाम लिखो:",
   save: "सहेजें",
   to_record: "रिकॉर्ड से ${d} दूर",
   record_live: "नया रिकॉर्ड",

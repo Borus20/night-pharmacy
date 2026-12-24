@@ -146,6 +146,8 @@ export const ar: Dict = {
   lb_next: "${d} إضافية لتتجاوز #{rank} {name}",
   nick_title: "اسمك في لوحة الصدارة",
   nick_ph: "الاسم المستعار",
+  auto_name: "صيدلي",
+  nick_auto: "اسمك في الترتيب الآن «{name}». اكتب اسمك:",
   save: "حفظ",
   to_record: "${d} حتى رقمك القياسي",
   record_live: "رقم قياسي جديد",

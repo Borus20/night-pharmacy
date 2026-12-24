@@ -14,6 +14,8 @@ export interface SaveData {
   bestNight: number;
   runs: LocalRun[]; // local top 10
   nick: string;
+  /** Name used on the leaderboard until the player types their own, e.g. "Pharmacist 4821". */
+  autoNick?: string;
   clientId: string;
   daily: { num: number; score: number } | null;
   streak: { last: number; count: number };

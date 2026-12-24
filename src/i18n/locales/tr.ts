@@ -146,6 +146,8 @@ export const tr: Dict = {
   lb_next: "#{rank} {name} oyuncusunu geçmek için ${d} daha",
   nick_title: "Sıralama için adın",
   nick_ph: "Takma ad",
+  auto_name: "Eczacı",
+  nick_auto: "Sıralamada “{name}” olarak görünüyorsun. Adını yaz:",
   save: "Kaydet",
   to_record: "Rekora ${d} kaldı",
   record_live: "YENİ REKOR",

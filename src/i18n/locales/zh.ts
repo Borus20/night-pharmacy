@@ -146,6 +146,8 @@ export const zh: Dict = {
   lb_next: "再得 ${d} 即可超过第 {rank} 名 {name}",
   nick_title: "你在排行榜上的名字",
   nick_ph: "昵称",
+  auto_name: "药剂师",
+  nick_auto: "排行榜上你暂时叫“{name}”。输入你的名字：",
   save: "保存",
   to_record: "距离纪录还差 ${d}",
   record_live: "新纪录",

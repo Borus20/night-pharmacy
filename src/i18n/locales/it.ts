@@ -146,6 +146,8 @@ export const it: Dict = {
   lb_next: "Ancora ${d} per superare #{rank} {name}",
   nick_title: "Il tuo nome in classifica",
   nick_ph: "Nickname",
+  auto_name: "Farmacista",
+  nick_auto: "In classifica sei «{name}». Scrivi il tuo nome:",
   save: "Salva",
   to_record: "${d} al tuo record",
   record_live: "NUOVO RECORD",

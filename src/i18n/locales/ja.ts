@@ -146,6 +146,8 @@ export const ja: Dict = {
   lb_next: "あと ${d} で #{rank} 位 {name} を抜ける",
   nick_title: "ランキング用の名前",
   nick_ph: "ニックネーム",
+  auto_name: "薬剤師",
+  nick_auto: "ランキングでは「{name}」と表示中。名前を入力：",
   save: "保存",
   to_record: "記録まであと ${d}",
   record_live: "新記録",
