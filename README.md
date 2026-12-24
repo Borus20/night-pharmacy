@@ -88,10 +88,10 @@ Without configuration the game shows a local leaderboard. To turn on the global 
 
 1. Create a free project at [supabase.com](https://supabase.com) (no card needed).
 2. Open **SQL Editor → New query**, paste all of [`supabase/schema.sql`](supabase/schema.sql) and press **Run**. Running it again later is safe.
-3. Copy **Project URL**, the **anon public** key and the **service_role** key (Project Settings → API).
+3. Copy the **Project URL**, the **publishable** key and a **secret** key (Project Settings → API Keys). The legacy **anon** and **service_role** keys work too.
 4. Add repository secrets (Settings → Secrets and variables → Actions):
-   - `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`: used by the game (the anon key is public by design);
-   - `SUPABASE_SERVICE_ROLE_KEY`: used only by the backup job. Never put it in the game or in `.env` files that get committed.
+   - `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the publishable key): used by the game; this key is public by design;
+   - `SUPABASE_SERVICE_ROLE_KEY` (the secret key): used only by the backup job. Never put it in the game or in `.env` files that get committed.
 
 Boards: world and the player's own country, each for this week and all time. The country comes from the request's IP on the server (only the two-letter code is stored), or from the browser's time zone if the server can't tell. Nothing is asked from the player.
 

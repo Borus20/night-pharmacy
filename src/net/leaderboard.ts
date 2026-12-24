@@ -23,8 +23,13 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 /** Copies of the game on unofficial hosts never talk to the world leaderboard. */
 export const online = Boolean(URL_ && KEY) && isOfficialHost();
 
+/**
+ * Works with both kinds of Supabase key: the legacy anon JWT (eyJ…) also goes in Authorization, while the
+ * newer publishable key (sb_publishable_…) must only go in `apikey`, because Authorization expects a JWT.
+ */
 function headers(extra: Record<string, string> = {}): HeadersInit {
-  return { apikey: KEY!, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', ...extra };
+  const auth: Record<string, string> = KEY!.startsWith('eyJ') ? { Authorization: `Bearer ${KEY}` } : {};
+  return { apikey: KEY!, ...auth, 'Content-Type': 'application/json', ...extra };
 }
 
 /** Monday 00:00 UTC of the current week: the weekly board resets then, so newcomers always have a shot. */

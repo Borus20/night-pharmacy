@@ -9,7 +9,8 @@
 #
 # Needs two repository secrets (Settings → Secrets and variables → Actions):
 #   VITE_SUPABASE_URL           the project URL (already used by the deploy workflow)
-#   SUPABASE_SERVICE_ROLE_KEY   Supabase → Project Settings → API → service_role key (keep it secret)
+#   SUPABASE_SERVICE_ROLE_KEY   Supabase → Project Settings → API Keys → a secret key (sb_secret_…)
+#                               or the legacy service_role key. Keep it secret.
 # Without them the job does nothing and still succeeds.
 #
 # To restore: Actions → "Leaderboard backup" → a run → download "scores-…" → scores.json.
@@ -40,13 +41,16 @@ jobs:
           mkdir -p backup
           # IP hashes are left out on purpose: the artifact may be downloadable by other GitHub users.
           cols="id,name,score,night,client_id,country,created_at,duration_s,flagged,flags"
+          # Legacy service_role JWTs also go in Authorization; newer sb_secret_ keys only in apikey.
+          AUTH=()
+          case "$KEY" in eyJ*) AUTH=(-H "Authorization: Bearer $KEY") ;; esac
           page=0
           echo "[" > backup/scores.json
           first=1
           while : ; do
             from=$((page * 1000)); to=$((from + 999))
             body=$(curl -fsS "$URL/rest/v1/scores?select=$cols&order=id.asc" \
-              -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Range: $from-$to")
+              -H "apikey: $KEY" "${AUTH[@]}" -H "Range: $from-$to")
             rows=$(echo "$body" | jq 'length')
             [ "$rows" -eq 0 ] && break
             [ $first -eq 0 ] && echo "," >> backup/scores.json
