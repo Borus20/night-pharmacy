@@ -8,7 +8,8 @@ export interface LocalRun {
 
 export interface SaveData {
   lang: string | null;
-  sound: boolean;
+  sound: boolean; // sound effects and rain
+  music: boolean;
   bestScore: number;
   bestNight: number;
   runs: LocalRun[]; // local top 10
@@ -44,6 +45,7 @@ function defaults(): SaveData {
   return {
     lang: null,
     sound: true,
+    music: true,
     bestScore: 0,
     bestNight: 0,
     runs: [],

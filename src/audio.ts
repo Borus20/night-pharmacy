@@ -62,8 +62,12 @@ export const NIGHT: Track = {
 class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  /** Two separate lines into the master: music, and everything else (effects, rain). */
+  private musicOut: GainNode | null = null;
+  private sfxOut: GainNode | null = null;
   private ambience: { stop: () => void } | null = null;
-  enabled = true;
+  musicOn = true;
+  soundsOn = true;
 
   /** Must be called from a user gesture (browsers block audio before that). */
   unlock(): void {
@@ -72,15 +76,26 @@ class Sfx {
       if (!AC) return;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.enabled ? 0.6 : 0;
+      this.master.gain.value = 0.6;
       this.master.connect(this.ctx.destination);
+      this.musicOut = this.ctx.createGain();
+      this.musicOut.gain.value = this.musicOn ? 1 : 0;
+      this.musicOut.connect(this.master);
+      this.sfxOut = this.ctx.createGain();
+      this.sfxOut.gain.value = this.soundsOn ? 1 : 0;
+      this.sfxOut.connect(this.master);
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
 
-  setEnabled(on: boolean): void {
-    this.enabled = on;
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(on ? 0.6 : 0, this.ctx.currentTime, 0.05);
+  setMusic(on: boolean): void {
+    this.musicOn = on;
+    if (this.musicOut && this.ctx) this.musicOut.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.05);
+  }
+
+  setSounds(on: boolean): void {
+    this.soundsOn = on;
+    if (this.sfxOut && this.ctx) this.sfxOut.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.05);
   }
 
   private tone(freq: number, dur: number, type: OscillatorType = 'square', vol = 0.2, slideTo?: number, delay = 0): void {
@@ -95,7 +110,7 @@ class Sfx {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(this.master);
+    o.connect(g).connect(this.sfxOut!);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
@@ -115,7 +130,7 @@ class Sfx {
     f.frequency.value = filterFreq;
     const g = ctx.createGain();
     g.gain.value = vol;
-    src.connect(f).connect(g).connect(this.master);
+    src.connect(f).connect(g).connect(this.sfxOut!);
     src.start(t);
   }
 
@@ -188,7 +203,7 @@ class Sfx {
     lp.Q.value = 0.4;
     const rg = ctx.createGain();
     rg.gain.value = 0.018; // rain stays in the background, under the music
-    rain.connect(lp).connect(rg).connect(this.master);
+    rain.connect(lp).connect(rg).connect(this.sfxOut!);
     rain.start();
     this.ambience = { stop: () => rain.stop() };
   }
@@ -225,7 +240,7 @@ class Sfx {
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 3200;
-    bus.connect(lp).connect(this.master);
+    bus.connect(lp).connect(this.musicOut!);
     bus.connect(delay);
     delay.connect(fb).connect(delay);
     delay.connect(wet).connect(lp);

@@ -102,6 +102,11 @@ button {
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--line), 0 2px 0 #000;
 }
+.btn.ghost.off {
+  color: var(--dim);
+  box-shadow: inset 0 0 0 1px var(--line);
+  opacity: 0.75;
+}
 .btn.amber {
   background: var(--amber);
 }
@@ -871,6 +876,12 @@ select {
   gap: 8px;
   margin-top: 10px;
   flex-wrap: wrap;
+}
+.card .btns.audio {
+  margin-top: 6px;
+}
+.card .btns.audio + .btns {
+  margin-top: 8px;
 }
 .stats {
   display: grid;

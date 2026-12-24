@@ -6,6 +6,14 @@ export const MAX_LIVES = 3;
 const GAP_SECONDS = 1.1; // pause between customers
 
 export type Mode = 'endless' | 'daily';
+export type ShopItem = 'bulb' | 'coffee' | 'cat';
+
+/**
+ * Shop prices are a share of what this player earns in a night, so they bite the same for a beginner
+ * and for a pro, and one good night never pays for the rest of the run. Buying all three costs about
+ * 80% of an average night (the last two). Earning less on purpose doesn't pay: every $1 not earned saves at most $0.80.
+ */
+export const SHOP_SHARE: Record<ShopItem, number> = { bulb: 0.42, cat: 0.24, coffee: 0.14 };
 
 export interface NightStats {
   served: number;
@@ -35,6 +43,8 @@ export class Run {
   boosts: Boosts = { coffee: false, cat: false }; // bought in the shop, for the next night
   active: Boosts = { coffee: false, cat: false }; // in effect during the current night
   emojis: string[] = [];
+  /** Money earned in each finished night, for shop prices. */
+  nightEarned: number[] = [];
   current: Night | null = null;
 
   constructor(readonly mode: Mode, readonly seed: number) {
@@ -56,6 +66,22 @@ export class Run {
     const d = new Date(this.startDate);
     d.setDate(d.getDate() + night - 1 - daysAgo);
     return d;
+  }
+
+  /** Call when a night ends (06:00). */
+  finishNight(night: Night): void {
+    this.nightEarned.push(night.stats.earned);
+  }
+
+  /** A normal night for this player: the average of the last two, with a floor so a disastrous night doesn't make everything nearly free. */
+  get nightValue(): number {
+    const last = this.nightEarned.slice(-2);
+    const avg = last.length ? last.reduce((a, b) => a + b, 0) / last.length : 0;
+    return Math.max(60 + 20 * this.night, avg);
+  }
+
+  price(item: ShopItem): number {
+    return Math.max(5, Math.round((this.nightValue * SHOP_SHARE[item]) / 5) * 5);
   }
 
   startNight(): Night {

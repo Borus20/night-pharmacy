@@ -4,7 +4,7 @@ import { PLAY_URL, REPO_URL, isOfficialHost } from './config';
 import { DRUGS, MUTATOR_TEXT, RULE_HINT, RULE_TEXT, TELL_TEXT, UNLOCKS, type Mutator, type Rule } from './game/data';
 import { PAY, type Action, type Customer } from './game/customer';
 import { hashString } from './game/rng';
-import { MAX_LIVES, Run, dailyNumber, type Night, type Outcome } from './game/session';
+import { MAX_LIVES, Run, dailyNumber, type Night, type Outcome, type ShopItem } from './game/session';
 import { LANGS, detectLang, fmtDate, fmtNum, lang, setLang, t, type Key } from './i18n';
 import { countryName, flag } from './net/country';
 import {
@@ -93,7 +93,7 @@ function showTitle(): void {
     </div>
     <div class="corner l">
       <select id="lang" aria-label="Language">${LANGS.map((l) => `<option value="${l.code}"${l.code === lang().code ? ' selected' : ''}>${l.native}</option>`).join('')}</select>
-      <button class="btn ghost" id="b-sound">${L('sound')}: ${save.sound ? L('on') : L('off')}</button>
+      ${audioButtons()}
     </div>
     ${official ? '' : `<a class="unofficial txt" href="${esc(PLAY_URL || REPO_URL)}" target="_blank" rel="noopener">${L('unofficial')} ${esc(PLAY_URL || REPO_URL)}</a>`}
     <div class="corner r">© 2026 · ${REPO_URL ? `<a href="${REPO_URL}" target="_blank" rel="noopener" style="color:inherit">GitHub ★</a> · ` : ''}v1.0</div>
@@ -109,19 +109,42 @@ function showTitle(): void {
     persist();
     showTitle();
   };
-  $('#b-sound').onclick = () => {
-    save.sound = !save.sound;
-    sfx.setEnabled(save.sound);
-    persist();
-    showTitle();
-  };
+  bindAudioButtons(game);
   $('#rotate-text', document).textContent = t('rotate');
+}
+
+// ------------------------------------------------------------------ music / sounds
+function applyAudio(): void {
+  sfx.setMusic(save.music);
+  sfx.setSounds(save.sound);
+}
+
+/** Two separate switches: music, and sounds (effects and rain). Used on the title screen and in the pause menu. */
+function audioButtons(): string {
+  const sw = (id: string, label: Key, on: boolean) =>
+    `<button class="btn ghost${on ? '' : ' off'}" id="${id}" aria-pressed="${on}">${L(label)}: ${on ? L('on') : L('off')}</button>`;
+  return `${sw('b-music', 'music', save.music)}${sw('b-sound', 'sound', save.sound)}`;
+}
+
+function bindAudioButtons(root: ParentNode): void {
+  const toggle = (key: 'music' | 'sound') => {
+    save[key] = !save[key];
+    applyAudio();
+    persist();
+    const b = root.querySelector<HTMLButtonElement>(key === 'music' ? '#b-music' : '#b-sound')!;
+    const on = save[key];
+    b.textContent = `${L(key)}: ${on ? L('on') : L('off')}`;
+    b.classList.toggle('off', !on);
+    b.setAttribute('aria-pressed', String(on));
+  };
+  root.querySelector<HTMLButtonElement>('#b-music')!.onclick = () => toggle('music');
+  root.querySelector<HTMLButtonElement>('#b-sound')!.onclick = () => toggle('sound');
 }
 
 // ------------------------------------------------------------------ run / nights
 function startRun(mode: 'endless' | 'daily'): void {
   sfx.unlock();
-  sfx.setEnabled(save.sound);
+  applyAudio();
   const seed = mode === 'daily' ? hashString(`daily-${dailyNumber()}`) : (Math.random() * 2 ** 32) >>> 0;
   run = new Run(mode, seed);
   stats = { decisions: 0, rt: [], untrusted: 0, webdriver: Boolean(navigator.webdriver) };
@@ -172,6 +195,7 @@ function endNight(): void {
   phase = 'summary';
   sfx.dawn();
   if (run.mode === 'endless') checkpoint(night.cfg.night, run.score);
+  run.finishNight(night);
   const s = night.stats;
   let bonus = '';
   if (run.mode === 'endless' && s.mistakes === 0 && run.lives < MAX_LIVES) {
@@ -195,25 +219,25 @@ function endNight(): void {
   $('#b-cont', card).onclick = () => (run!.mode === 'daily' ? finishDaily() : showShop());
 }
 
-const SHOP: { id: 'bulb' | 'coffee' | 'cat'; ico: string; name: Key; desc: Key; base: number }[] = [
-  { id: 'bulb', ico: '\u{1F4A1}', name: 'it_bulb', desc: 'it_bulb_d', base: 45 },
-  { id: 'coffee', ico: '☕', name: 'it_coffee', desc: 'it_coffee_d', base: 30 },
-  { id: 'cat', ico: '\u{1F431}', name: 'it_cat', desc: 'it_cat_d', base: 35 },
+const SHOP: { id: ShopItem; ico: string; name: Key; desc: Key }[] = [
+  { id: 'bulb', ico: '\u{1F4A1}', name: 'it_bulb', desc: 'it_bulb_d' },
+  { id: 'coffee', ico: '☕', name: 'it_coffee', desc: 'it_coffee_d' },
+  { id: 'cat', ico: '\u{1F431}', name: 'it_cat', desc: 'it_cat_d' },
 ];
 
 function showShop(): void {
   if (!run) return;
   phase = 'shop';
   const r = run;
-  const price = (base: number) => Math.round(base * (1 + r.night * 0.2));
   const render = () => {
     const card = openModal(
       game,
       `<h2>${L('shop_title')}</h2>
        <div class="meta">${L('cash')}: <b style="color:var(--gold)">${money(r.cash)}</b></div>
+       <div class="meta">${L('shop_note')}</div>
        <div class="shop">${SHOP.map((it) => {
          const owned = it.id === 'bulb' ? r.lives >= MAX_LIVES : r.boosts[it.id];
-         const p = price(it.base);
+         const p = r.price(it.id);
          return `<div class="item"><div class="ico">${it.ico}</div><b>${L(it.name)}</b><div class="d">${L(it.desc)}</div>
            <button class="btn gold" data-buy="${it.id}" ${owned || r.cash < p ? 'disabled' : ''}>${owned ? (it.id === 'bulb' ? L('maxed') : L('bought')) : L('buy', { p })}</button></div>`;
        }).join('')}</div>
@@ -222,7 +246,7 @@ function showShop(): void {
     card.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
       b.onclick = () => {
         const it = SHOP.find((x) => x.id === b.dataset.buy)!;
-        const p = price(it.base);
+        const p = r.price(it.id);
         if (r.cash < p) return;
         r.cash -= p;
         if (it.id === 'bulb') r.lives = Math.min(MAX_LIVES, r.lives + 1);
@@ -583,7 +607,7 @@ function guideHtml(): string {
   )}${sec('g_money', payHtml())}${sec('g_checks', `<ul>${checks}</ul>`)}${sec(
     'tab_visitors',
     `<p>${L('g_aliens_intro')}</p><ul>${tells}</ul>`,
-  )}${sec('g_shop', `<ul>${shop}</ul>`)}${sec('g_events', `<p><span class="tag">${L('from_night', { n: 11 })}</span></p><ul>${muts}</ul>`)}${sec('g_daily', '')}${sec(
+  )}${sec('g_shop', `<ul>${shop}</ul><p>${L('shop_note')}</p>`)}${sec('g_events', `<p><span class="tag">${L('from_night', { n: 11 })}</span></p><ul>${muts}</ul>`)}${sec('g_daily', '')}${sec(
     'g_controls',
     `<table class="keys">${keys.map(([k, a]) => `<tr><td><span class="k">${k}</span></td><td>${L(a)}</td></tr>`).join('')}</table>`,
   )}`;
@@ -604,8 +628,10 @@ function pause(): void {
   const card = openModal(
     game,
     `<h1>${L('paused')}</h1>
+     <div class="btns audio">${audioButtons()}</div>
      <div class="btns"><button class="btn big" data-primary id="b-resume">${L('resume')}</button><button class="btn ghost" id="b-quit">${L('menu')}</button></div>`,
   );
+  bindAudioButtons(card);
   $('#b-resume', card).onclick = () => {
     closeModal(game);
     phase = 'open';
@@ -910,6 +936,6 @@ window.addEventListener('keydown', firstGesture, { once: true });
 
 // ------------------------------------------------------------------ boot
 setLang(detectLang(save.lang));
-sfx.setEnabled(save.sound);
+applyAudio();
 showTitle();
 requestAnimationFrame(frame);
