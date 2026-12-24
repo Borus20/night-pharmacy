@@ -96,6 +96,9 @@ create policy "scores are public" on public.scores for select using (not flagged
 revoke all on public.runs from anon, authenticated;
 revoke all on public.scores from anon, authenticated;
 grant select (id, name, score, night, client_id, created_at, country) on public.scores to anon, authenticated;
+-- The backup job reads with the service_role key. Granted explicitly, in case the project was created
+-- without "Grant API access to new tables automatically".
+grant select on public.scores, public.runs to service_role;
 
 -- ---------------------------------------------------------------- helpers
 create or replace function public.np_ip_hash() returns text
